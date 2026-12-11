@@ -1,11 +1,13 @@
 //! ユニオンアリーナ AI学習用ルールエンジン。
 //!
+//! - `agent`: 手を選ぶ部品（ランダム、ルールで動くNPC）
 //! - `card`: カード効果データ（`data/cards.json`）の型
 //! - `engine`: ルール処理の本体
 //! - `log`: 対戦ログと、ログからの再生
 //! - `scenario`: テストケースの盤面を作る
 //! - `testcase`: テストケース（`tests/cases/*.json`）の型
 
+pub mod agent;
 pub mod card;
 pub mod db;
 pub mod engine;
