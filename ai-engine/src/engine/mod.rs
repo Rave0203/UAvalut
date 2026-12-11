@@ -93,7 +93,7 @@ pub struct Player {
 }
 
 /// 【レイド】トリガーの使い方。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TrigMode {
     /// レイド以外のトリガー。
     Normal,
@@ -101,8 +101,8 @@ pub enum TrigMode {
     Hand,
 }
 
-/// 行動1つ。
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// 行動1つ。ログでは JSON にして残す（例: `{"Play":{"card":12,"line":"FRONT"}}`、`"EndMain"`）。
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Action {
     Mulligan { redraw: bool },
     ExtraDraw { use_it: bool },
@@ -235,7 +235,8 @@ impl Decision {
 }
 
 /// 試合が終わった理由。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum EndReason {
     Life,
     DeckOut,

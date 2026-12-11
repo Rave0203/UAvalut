@@ -3,7 +3,7 @@
 //! どの型にも `deny_unknown_fields` を付けている。
 //! JSONに知らない項目名（書き間違い）があると、読み込みの時点でエラーになる。
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// cards.json 全体。
 #[derive(Debug, Deserialize)]
@@ -111,7 +111,7 @@ pub enum Event {
     EventUse,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Line {
     Front,
