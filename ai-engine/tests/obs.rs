@@ -72,6 +72,36 @@ fn observation_hides_what_the_player_cannot_see() {
     assert!(checked > 500, "確かめた場面が少なすぎます: {checked}");
 }
 
+/// 相手が決める場面では、場面の種類と細かい中身（選ぶ枚数や目的）を観測に入れない。
+/// カードを選ぶ場面は候補があるときだけ作られるので、入れると相手の手札や山札の上が分かってしまう。
+#[test]
+fn observation_hides_the_opponents_decision_details() {
+    let decks = ua_engine::db::decks();
+    let mut checked = 0;
+    for seed in 0..100u64 {
+        let mut s = State::new_game([&decks[0].1, &decks[1].1], (seed % 2) as u8, Config::default(), seed);
+        let mut agents = [RandomAgent(Rng::new(seed ^ 3)), RandomAgent(Rng::new(seed ^ 4))];
+        while !s.is_over() {
+            if let Some(d) = s.decision.player() {
+                let g = observe(&s, 1 - d).globals;
+                assert!(g[8..24].iter().all(|&x| x == 0.0), "seed {seed}: 相手の場面の種類が見えている");
+                assert!(g[46..61].iter().all(|&x| x == 0.0), "seed {seed}: 相手の場面の中身が見えている");
+                assert_eq!(g[24], 0.0);
+                assert_eq!(g[61], 1.0);
+                let mine = observe(&s, d).globals;
+                assert_eq!(mine[8..24].iter().sum::<f32>(), 1.0);
+                assert_eq!(mine[61], 0.0);
+                checked += 1;
+            }
+            let legal = s.legal_actions();
+            let who = s.decision.player().unwrap_or(s.active) as usize;
+            let a = agents[who].choose(&s, &legal);
+            s.step(&a).unwrap();
+        }
+    }
+    assert!(checked > 1000, "確かめた場面が少なすぎます: {checked}");
+}
+
 #[test]
 fn every_legal_action_has_features_and_points_at_visible_cards() {
     let decks = ua_engine::db::decks();

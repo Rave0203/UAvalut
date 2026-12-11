@@ -223,8 +223,15 @@ pub fn observe(s: &State, player: u8) -> Observation {
         Phase::End => 4,
     };
     g[3 + phase] = 1.0; // 3..8
-    g[8 + decision_code(&s.decision)] = 1.0; // 8..24
-    g[24] = (s.decision.player() == Some(player)) as u8 as f32;
+    // 相手が決める場面の細かい中身（種類、選ぶ枚数、目的）は観測に入れない。
+    // 「カードを選ぶ」場面は候補があるときだけ作られるので、中身から相手の手札や山札の上が分かってしまうため。
+    let mine = s.decision.player() == Some(player);
+    let opp_deciding = s.decision.player().is_some() && !mine;
+    if !opp_deciding {
+        g[8 + decision_code(&s.decision)] = 1.0; // 8..24
+    }
+    g[24] = mine as u8 as f32;
+    g[61] = opp_deciding as u8 as f32;
     for (k, p) in pl.iter().enumerate() {
         let o = 25 + k * 8; // 25..41
         g[o] = p.life.len() as f32;
@@ -247,7 +254,8 @@ pub fn observe(s: &State, player: u8) -> Observation {
         g[44] = u.via_raid as u8 as f32;
     }
     g[45] = active.used.len() as f32;
-    match &s.decision {
+    let detail = if opp_deciding { &Decision::None } else { &s.decision };
+    match detail {
         Decision::Select { min, max, chosen, purpose, .. } => {
             g[46] = *min as f32;
             g[47] = *max as f32;
