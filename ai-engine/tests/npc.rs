@@ -48,3 +48,41 @@ fn npc_vs_npc_finishes() {
         assert!(play(&mut agents, seed).is_some(), "seed {seed}: 勝敗がつきません");
     }
 }
+
+/// NPCが自分で手を決めきれず、選べる行動の先頭に頼る場面がないこと。
+/// あわせて、移動の動き（フロントL→エナジーLの移動、1オグリの【起動メイン】）を実際に使っていることを見る。
+#[test]
+fn npc_decides_every_move_and_uses_moves() {
+    use ua_engine::engine::{Action, Area, Decision};
+    let decks = ua_engine::db::decks();
+    let (mut to_energy, mut activate) = (0, 0);
+    for seed in 0..200u64 {
+        let mut s = State::new_game([&decks[0].1, &decks[1].1], (seed % 2) as u8, Config::default(), seed);
+        let mut npc = RuleAgent;
+        let mut rnd = RandomAgent(Rng::new(seed));
+        // 偶数の試合はNPC同士、奇数の試合は2人目がランダム。
+        while !s.is_over() {
+            let legal = s.legal_actions();
+            let who = s.decision.player().unwrap_or(s.active);
+            let a = if seed % 2 == 1 && who == 1 {
+                rnd.choose(&s, &legal)
+            } else {
+                let a = npc.decide(&s, &legal);
+                match a {
+                    Some(a) if legal.contains(&a) => a,
+                    other => panic!("seed {seed}: {:?} で {other:?} を選びました", s.decision),
+                }
+            };
+            match (&s.decision, &a) {
+                (Decision::Move { .. }, Action::ToggleMove { card }) if s.cards[*card as usize].area == Area::Front => {
+                    to_energy += 1
+                }
+                (Decision::Main { .. }, Action::Activate { .. }) => activate += 1,
+                _ => {}
+            }
+            s.step(&a).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+        }
+    }
+    assert!(to_energy > 0, "移動フェイズでフロントL→エナジーLへ一度も動かしていません");
+    assert!(activate > 0, "【起動メイン】を一度も使っていません");
+}
