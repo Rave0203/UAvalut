@@ -1,10 +1,15 @@
 //! ユニオンアリーナ AI学習用ルールエンジン。
 //!
-//! 今の段階では、カード効果データ（`data/cards.json`）と
-//! テストケース（`tests/cases/*.json`）を読み込む型だけを用意している。
-//! ルール処理本体は次の段階で追加する。
+//! - `card`: カード効果データ（`data/cards.json`）の型
+//! - `engine`: ルール処理の本体
+//! - `scenario`: テストケースの盤面を作る
+//! - `testcase`: テストケース（`tests/cases/*.json`）の型
 
 pub mod card;
+pub mod db;
+pub mod engine;
+pub mod rng;
+pub mod scenario;
 pub mod testcase;
 
 use std::path::{Path, PathBuf};

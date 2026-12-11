@@ -22,6 +22,7 @@
         { "player": 1, "do": "DoneSelecting" },
         { "player": 1, "do": "Select", "card": "scar089" },
         { "player": 1, "do": "DoneSelecting" },
+        { "player": 1, "do": "ChooseOption", "index": 1 },
         { "player": 1, "do": "DoneSelecting" },
         { "player": 1, "do": "Play", "card": "scar091", "line": "ENERGY" }
       ],

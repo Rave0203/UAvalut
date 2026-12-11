@@ -31,6 +31,7 @@ pub struct Setup {
     pub players: [PlayerSetup; 2],
 }
 
+/// フェイズ。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Phase {
