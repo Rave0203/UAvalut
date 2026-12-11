@@ -27,7 +27,7 @@ title: 行動の表し方と対戦ログの項目
 | マリガン | `Mulligan { redraw }` | 引き直すかどうか |
 | スタート | `ExtraDraw { use_it }` | エクストラドローをするか |
 | 移動 | `ToggleMove { card }` | 移すキャラを1枚ずつ選ぶ（もう一度選ぶと外す） |
-| 移動 | `ConfirmMoves` | 選んだキャラを同時に移す |
+| 移動 | `ConfirmMoves` | 選んだキャラを同時に移し、移動フェイズを終える（何も選ばずに確定すれば、移さずに終える） |
 | メイン | `Play { card, line }` | キャラを手札から登場（line は FRONT か ENERGY） |
 | メイン | `Raid { card, onto }` | 手札のカードを場のキャラに重ねる |
 | メイン | `UseEvent { card }` | イベントを使う |

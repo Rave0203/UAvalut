@@ -3,7 +3,7 @@
     {
       "id": "A1-move-into-full-line",
       "title": "満杯のラインへ効果で移すときは、移動先のカードを1枚リムーブエリアに置いてから移す",
-      "source": ["effects-spec A1", "公式Q&A Q20, Q22"],
+      "source": ["effects-spec A1", "公式Q&A Q2514, Q2511"],
       "setup": {
         "active": 0, "phase": "MAIN",
         "players": [
@@ -116,7 +116,7 @@
         { "check": "zone", "card": "raidcard", "eq": "FRONT" },
         { "check": "raided", "card": "raidcard", "eq": true },
         { "check": "state", "card": "raidcard", "eq": "ACTIVE" },
-        { "check": "apActive", "player": 0, "eq": 0 }
+        { "check": "apActive", "player": 0, "eq": 1 }
       ]
     },
     {

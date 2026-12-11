@@ -128,6 +128,7 @@ pub struct Expect {
     pub card: Option<String>,
     pub zone: Option<String>,
     pub color: Option<String>,
+    pub ability: Option<String>,
     pub action: Option<CaseAction>,
     pub then: Option<Box<Expect>>,
     pub eq: Option<serde_json::Value>,
@@ -137,4 +138,5 @@ pub struct Expect {
 pub const CHECK_KINDS: &[&str] = &[
     "zone", "count", "state", "bp", "raided", "energy", "apActive", "apCostInHand",
     "lastUsedFromHand", "legal", "canSelect", "decision", "phase", "gameOver", "afterRest",
+    "resolvedCount",
 ];

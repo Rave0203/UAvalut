@@ -75,3 +75,4 @@ title: テストケースの書き方
 | `phase` | 今のフェイズ |
 | `gameOver` | 試合が終わったか |
 | `afterRest` | `card` をレストにしたあとで `then` を確かめる |
+| `resolvedCount` | `player` の効果 `ability`（cards.json の効果の id）が、このケースの中で処理された回数。同じ効果のカードが何枚あっても合計で数える |

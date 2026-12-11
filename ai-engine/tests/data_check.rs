@@ -257,6 +257,9 @@ fn check_expect(expect: &Expect, aliases: &HashSet<String>, label: &str) {
     if let Some(card) = &expect.card {
         assert!(aliases.contains(card), "{label}: 確認の {card} が setup にありません");
     }
+    if expect.check == "resolvedCount" {
+        assert!(expect.ability.is_some(), "{label}: resolvedCount には ability（効果の id）が要ります");
+    }
     if expect.check == "lastUsedFromHand" {
         let name = expect.eq.as_ref().and_then(Value::as_str).unwrap_or_default();
         assert!(aliases.contains(name), "{label}: 確認の {name} が setup にありません");

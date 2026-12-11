@@ -69,7 +69,8 @@
       "expect": [
         { "check": "zone", "card": "tama014", "eq": "FRONT" },
         { "check": "state", "card": "target", "eq": "ACTIVE" },
-        { "check": "decision", "player": 0, "eq": "Move" }
+        { "check": "phase", "eq": "MAIN" },
+        { "check": "decision", "player": 0, "eq": "Main" }
       ]
     },
     {
@@ -97,7 +98,7 @@
       "expect": [
         { "check": "zone", "card": "yaeno", "eq": "FRONT" },
         { "check": "bp", "card": "yaeno", "eq": 4000 },
-        { "check": "phase", "eq": "END" }
+        { "check": "resolvedCount", "player": 0, "ability": "attack_end_move", "eq": 1 }
       ]
     },
     {

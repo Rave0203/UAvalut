@@ -99,27 +99,29 @@
     },
     {
       "id": "100-only-raids-after-use",
-      "title": "100 は使ったあとのレイドにだけ働く",
+      "title": "100 は使ったあとのレイドにだけ働き、使う前のレイドには働かない",
       "source": ["effects-spec 100", "公式Q&A Q2538"],
       "setup": {
         "active": 1, "phase": "MAIN",
         "players": [
           {},
           {
-            "hand": [ { "card": "UA59BT/UPD-1-100", "as": "lord" }, { "card": "UA59BT/UPD-1-092", "as": "scar092" } ],
-            "front": [ { "card": "UA59BT/UPD-1-088", "as": "base" } ],
-            "energy": [ { "card": "UA59BT/UPD-1-091" }, { "card": "UA59BT/UPD-1-069" } ],
+            "hand": [ { "card": "UA59BT/UPD-1-090", "as": "before" }, { "card": "UA59BT/UPD-1-100", "as": "lord" }, { "card": "UA59BT/UPD-1-090", "as": "after" } ],
+            "front": [ { "card": "UA59BT/UPD-1-088", "as": "base1" }, { "card": "UA59BT/UPD-1-088", "as": "base2" } ],
+            "energy": [ { "card": "UA59BT/UPD-1-091" }, { "card": "UA59BT/UPD-1-069" }, { "card": "UA59BT/UPD-1-069" } ],
             "deck": [ { "card": "UA59BT/UPD-1-088", "as": "d1" }, { "card": "UA59BT/UPD-1-088", "as": "d2" }, { "card": "UA59BT/UPD-1-088", "as": "d3" }, { "card": "UA59BT/UPD-1-088", "as": "d4" } ],
             "ap": { "total": 3, "active": 3 }
           }
         ]
       },
       "actions": [
+        { "player": 1, "do": "Raid", "card": "before", "onto": "base1" },
         { "player": 1, "do": "UseEvent", "card": "lord" },
-        { "player": 1, "do": "Raid", "card": "scar092", "onto": "base" }
+        { "player": 1, "do": "Raid", "card": "after", "onto": "base2" }
       ],
       "expect": [
-        { "check": "bp", "card": "scar092", "eq": 5000 }
+        { "check": "bp", "card": "before", "eq": 3000 },
+        { "check": "bp", "card": "after", "eq": 4000 }
       ]
     },
     {
