@@ -1,0 +1,12 @@
+[build-system]
+requires = ["maturin>=1.5,<2"]
+build-backend = "maturin"
+
+[project]
+name = "ua-engine"
+version = "0.1.0"
+description = "ユニオンアリーナ AI学習用ルールエンジン（Rust）を Python から呼ぶ部品"
+requires-python = ">=3.9"
+
+[tool.maturin]
+module-name = "ua_engine"

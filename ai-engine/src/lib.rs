@@ -5,6 +5,7 @@
 //! - `engine`: ルール処理の本体
 //! - `eval`: 盤面の点数（NPCの物差し）
 //! - `log`: 対戦ログと、ログからの再生
+//! - `obs`: 学習用の観測（見える情報だけ）と、選べる行動の特徴
 //! - `scenario`: テストケースの盤面を作る
 //! - `testcase`: テストケース（`tests/cases/*.json`）の型
 
@@ -15,6 +16,7 @@ pub mod engine;
 pub mod eval;
 pub mod log;
 pub mod mulligan;
+pub mod obs;
 pub mod rng;
 pub mod scenario;
 pub mod testcase;
