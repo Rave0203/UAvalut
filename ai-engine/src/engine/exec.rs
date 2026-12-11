@@ -304,8 +304,9 @@ impl State {
                     .copied()
                     .filter(|&c| {
                         let def = self.cards[c as usize].def;
-                        // APは払わない（Q106）が、必要エナジーは要る（【レイド】トリガーの Q57 と同じ扱い）。
-                        def.card_type == CardType::Character && self.matches(c, filter) && self.meets_req(ctrl, def)
+                        // APは払わない（Q106）。必要エナジーも、カードに「必要エナジーを満たし」と
+                        // 書かれていなければ要らない（仕様メモ A14）。
+                        def.card_type == CardType::Character && self.matches(c, filter)
                     })
                     .collect();
                 let max = (*max).min(cands.len() as u8);
