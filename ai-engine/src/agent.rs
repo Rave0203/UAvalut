@@ -687,8 +687,11 @@ impl RuleAgent {
                 if done {
                     opts.push(None);
                 }
+                let seed = s.turn as u64 * 15_485_863 + s.players[me as usize].hand.iter().map(|&c| c as u64 * 13).sum::<u64>();
                 let tried = opts.into_iter().filter_map(|o| {
                     let mut c = s.clone();
+                    // 山札の順番は知らないことにするため、混ぜ直してから試す（どの候補も同じ混ぜ方）。
+                    Rng::new(seed).shuffle(&mut c.players[me as usize].deck);
                     match o {
                         Some(card) => {
                             c.step(&Action::Select { card }).ok()?;

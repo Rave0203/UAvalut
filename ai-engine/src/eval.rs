@@ -68,7 +68,7 @@ pub fn effective_attacks(s: &State, attackers: &[CardId], blockers: &[CardId]) -
     (attackers.len() as u32 - stopped, total_impact - stopped_impact)
 }
 
-/// 次の相手のターンにアクティブでいるか（レストのキャラは、自分のエンドフェイズまでアクティブにならない）。
+/// 今アクティブか（このターンのアタックとブロックに使えるか）。
 fn active(s: &State, c: CardId) -> bool {
     !s.cards[c as usize].rested
 }
@@ -100,8 +100,8 @@ pub fn score(s: &State, me: u8, w: &Weights, energy_goal: u32) -> f32 {
     let (n, _) = effective_attacks(s, &mine_next, &opp.front);
     v += w.attack_next * n as f32;
 
-    // 相手の次のターン: 相手のレストのキャラは、相手のエンドフェイズまでアクティブにならない。
-    let theirs: Vec<CardId> = opp.front.iter().copied().filter(|&c| active(s, c)).collect();
+    // 相手の次のターン: 相手のキャラは相手のスタートフェイズでアクティブになる（次の1回アクティブにならないキャラを除く）。
+    let theirs: Vec<CardId> = opp.front.iter().copied().filter(|&c| !s.cards[c as usize].frozen).collect();
     let (n, _) = effective_attacks(s, &theirs, &mine_next);
     v -= w.defend * n as f32;
 
