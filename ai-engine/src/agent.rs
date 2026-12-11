@@ -5,7 +5,7 @@
 //!
 //! どちらも `choose(state, legal)` で、`legal`（選べる行動の一覧）から1つ返す。
 
-use crate::card::{Act, CardType, Color, Cost, Event, Line, Side, Static, Step};
+use crate::card::{Act, CardType, Color, Condition, Cost, Event, Line, Side, Static, Step};
 use crate::engine::{Action, Area, CardId, Decision, OptionFor, Phase, SelectFor, State, TrigMode, YesNoFor, LINE_MAX};
 use crate::rng::Rng;
 
@@ -96,8 +96,12 @@ impl RuleAgent {
     }
 
     /// フロントLにいるキャラの値打ち。アクティブならアタックかブロックに使える。
+    /// 自分のアタックフェイズ以降のレストのキャラは、エンドフェイズでアクティブになるので、アクティブと同じに数える（次の1回アクティブにならないキャラは除く）。
     fn front_value(s: &State, c: CardId) -> i32 {
-        if s.cards[c as usize].rested {
+        let me = s.cards[c as usize].owner;
+        let untaps_soon = s.active == me && matches!(s.phase, Phase::Attack | Phase::End);
+        let card = &s.cards[c as usize];
+        if card.rested && (card.frozen || !untaps_soon) {
             10
         } else {
             50 + s.bp(c) / 100
@@ -109,7 +113,9 @@ impl RuleAgent {
     fn move_bonus(s: &State, me: u8, c: CardId, from: Line, to: Line) -> i32 {
         let pre = Self::before_attack(s, me);
         let raided = s.is_raided(c);
-        let opp_active_front = s.players[1 - me as usize].front.iter().any(|&o| !s.cards[o as usize].rested);
+        let opp_front = &s.players[1 - me as usize].front;
+        let opp_active_front = opp_front.iter().any(|&o| !s.cards[o as usize].rested);
+        let opp_rested_front = opp_front.iter().filter(|&&o| s.cards[o as usize].rested).count();
         let mut v = 0;
         for ab in &s.cards[c as usize].def.abilities {
             if ab.when.event != Event::OnMoved || (ab.raid_only && !raided) {
@@ -117,6 +123,12 @@ impl RuleAgent {
             }
             if ab.when.from.is_some_and(|f| f != from) || ab.when.to.is_some_and(|t| t != to) {
                 continue;
+            }
+            // 4レイドタマモの「相手フロントLのレストのキャラが1枚以下なら」。
+            if let Some(Condition::OppFrontRestedAtMost { count }) = &ab.condition {
+                if opp_rested_front > *count as usize {
+                    continue;
+                }
             }
             for st in &ab.steps {
                 match st {
