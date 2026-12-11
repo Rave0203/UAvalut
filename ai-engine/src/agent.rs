@@ -2,7 +2,7 @@
 //!
 //! - `RandomAgent`: 選べる行動からランダムに1つ選ぶ
 //! - `RuleAgent`: 決まった考え方（ルール）で選ぶNPC（rule-v3）。考え方は docs/npc.md
-//! - `LegacyAgent`: ひとつ前のNPC（rule-v2）。新しいNPCの強さを比べるために残している
+//! - `LegacyAgent`: 前の版のNPC（rule-v2、rule-v3）。新しいNPCの強さを比べるために残している
 //!
 //! どちらも `choose(state, legal)` で、`legal`（選べる行動の一覧）から1つ返す。
 
@@ -13,14 +13,22 @@ use crate::rng::Rng;
 use std::cell::Cell;
 
 thread_local! {
-    /// rule-v2 の考え方で選んでいる最中か（`LegacyAgent` が立てる）。
-    static LEGACY: Cell<bool> = const { Cell::new(false) };
+    /// どの版の考え方で選んでいる最中か（`LegacyAgent` が前の版を立てる）。
+    static LEVEL: Cell<u8> = const { Cell::new(CURRENT) };
     /// 先読みの中で選んでいる最中か。先読みの中では、メインフェイズを1手ずつの比べ方（`greedy_main`）で進める。
     static LOOKAHEAD: Cell<u32> = const { Cell::new(0) };
 }
 
+/// 今のNPCの版（rule-v4）。
+const CURRENT: u8 = 4;
+
+fn level() -> u8 {
+    LEVEL.with(|l| l.get())
+}
+
+/// rule-v2 の考え方で選んでいる最中か。
 fn legacy() -> bool {
-    LEGACY.with(|l| l.get())
+    level() < 3
 }
 
 /// 先読みの中で `f` を実行する。
@@ -56,19 +64,18 @@ pub struct RuleAgent;
 /// エナジーをこの数までそろえる（2デッキとも必要エナジーの最大は4）。
 const ENERGY_GOAL: u32 = 4;
 
-/// ひとつ前のNPC（rule-v2）。メインフェイズとエクストラドローを、rule-v2 の点数で決める。
-#[derive(Default)]
-pub struct LegacyAgent;
+/// 前の版のNPC。`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3。
+pub struct LegacyAgent(pub u8);
 
 impl Agent for LegacyAgent {
     fn name(&self) -> String {
-        "rule-v2".into()
+        format!("rule-v{}", self.0)
     }
 
     fn choose(&mut self, s: &State, legal: &[Action]) -> Action {
-        let before = LEGACY.with(|l| l.replace(true));
+        let before = LEVEL.with(|l| l.replace(self.0));
         let a = RuleAgent.choose(s, legal);
-        LEGACY.with(|l| l.set(before));
+        LEVEL.with(|l| l.set(before));
         a
     }
 }
@@ -78,7 +85,7 @@ const SEARCH_WIDTH: usize = 4;
 
 impl Agent for RuleAgent {
     fn name(&self) -> String {
-        if legacy() { "rule-v2".into() } else { "rule-v3".into() }
+        format!("rule-v{}", level())
     }
 
     fn choose(&mut self, s: &State, legal: &[Action]) -> Action {
@@ -418,6 +425,9 @@ impl RuleAgent {
                     _ => Some(Action::EndMain),
                 }
             }
+            Decision::Attack { .. } if level() >= 4 && LOOKAHEAD.with(|l| l.get()) == 0 => {
+                Some(Self::attack_v4(s, me, legal))
+            }
             Decision::Attack { .. } => {
                 // アタックしても自分のキャラは退場しないので、アクティブなキャラは全員アタックする。BPの高い順。
                 legal
@@ -426,6 +436,9 @@ impl RuleAgent {
                     .max_by_key(|a| if let Action::Attack { card } = a { s.bp(*card) } else { 0 })
                     .cloned()
                     .or(Some(Action::EndAttack))
+            }
+            Decision::Block { attacker, .. } if level() >= 4 && LOOKAHEAD.with(|l| l.get()) == 0 => {
+                Some(Self::block_v4(s, me, *attacker, legal))
             }
             Decision::Block { attacker, .. } => {
                 let abp = s.bp(*attacker);
@@ -490,6 +503,152 @@ impl RuleAgent {
         }
     }
 
+    /// 先読み用の盤面。自分に見えないカード（自分の山札とライフ）の中身を混ぜ直す。
+    /// ライフの枚数と山札の枚数は変えない。`k` を変えると別の混ぜ方になる。
+    fn fair_clone(s: &State, me: u8, k: u64) -> State {
+        let mut c = s.clone();
+        let seed = s.turn as u64 * 2_654_435_761 + s.players[me as usize].hand.iter().map(|&x| x as u64 * 7).sum::<u64>() + k * 97;
+        let pl = &mut c.players[me as usize];
+        let mut hidden: Vec<CardId> = pl.deck.iter().chain(&pl.life).copied().collect();
+        Rng::new(seed).shuffle(&mut hidden);
+        let n_life = pl.life.len();
+        pl.life = hidden[..n_life].to_vec();
+        pl.deck = hidden[n_life..].to_vec();
+        // カードの置き場所の記録も、入れ替えた先に合わせる。
+        for (i, &id) in hidden.iter().enumerate() {
+            c.cards[id as usize].area = if i < n_life { Area::Life } else { Area::Deck };
+        }
+        debug_assert!(c.check_invariants().is_ok());
+        c
+    }
+
+    /// 先読み用の盤面。自分の山札とライフに加えて、相手の山札とライフ（自分には見えない）も混ぜ直す。
+    fn fair_clone_both(s: &State, me: u8, k: u64) -> State {
+        let mut c = Self::fair_clone(s, me, k);
+        let opp = 1 - me as usize;
+        let pl = &mut c.players[opp];
+        let mut hidden: Vec<CardId> = pl.deck.iter().chain(&pl.life).copied().collect();
+        Rng::new(s.turn as u64 * 40_503 + k * 7_919 + 11).shuffle(&mut hidden);
+        let n_life = pl.life.len();
+        pl.life = hidden[..n_life].to_vec();
+        pl.deck = hidden[n_life..].to_vec();
+        for (i, &id) in hidden.iter().enumerate() {
+            c.cards[id as usize].area = if i < n_life { Area::Life } else { Area::Deck };
+        }
+        debug_assert!(c.check_invariants().is_ok());
+        c
+    }
+
+    /// 次にアタックするキャラ（rule-v4）。
+    ///
+    /// アタックできるキャラそれぞれについて、相手のライフと山札を混ぜ直して
+    /// 自分のターンの終わりまで4通り先読みし、相手のターンが始まるときの盤面の点数の平均が一番高いものを選ぶ。
+    /// 相手のライフから出るトリガー（除去、レイド、アクティブ）への備えが、先読みの中で比べられる。
+    fn attack_v4(s: &State, me: u8, legal: &[Action]) -> Action {
+        const SAMPLES: u64 = 4;
+        let mut best = (f32::MIN, Action::EndAttack);
+        // 点数が同じならBPの高いキャラから（rule-v3 と同じ順）。
+        let mut order: Vec<Action> = legal.iter().filter(|a| matches!(a, Action::Attack { .. })).cloned().collect();
+        order.sort_by_key(|a| if let Action::Attack { card } = a { -s.bp(*card) } else { 0 });
+        // 「アタックを終える（2点止め）」も比べてみたが、NPC同士で弱くなったので候補に入れない。
+        if order.len() <= 1 {
+            return order.pop().unwrap_or(Action::EndAttack);
+        }
+        for a in order {
+            let mut sum = 0.0;
+            for k in 0..SAMPLES {
+                let mut c = Self::fair_clone_both(s, me, k);
+                if c.step(&a).is_err() {
+                    sum = f32::MIN;
+                    break;
+                }
+                in_lookahead(|| {
+                    let mut agent = RuleAgent;
+                    for _ in 0..2000 {
+                        if c.is_over() || c.active != me {
+                            break;
+                        }
+                        let legal = c.legal_actions();
+                        let x = agent.choose(&c, &legal);
+                        if c.step(&x).is_err() {
+                            break;
+                        }
+                    }
+                });
+                sum += Self::value(&c, me);
+            }
+            if sum > best.0 + 0.01 {
+                best = (sum, a);
+            }
+        }
+        best.1
+    }
+
+    /// 自分のターンが始まるまで（相手のターンの残りを）NPCの手で進める。
+    fn play_out_opp_turn(st: &mut State, me: u8) {
+        in_lookahead(|| {
+            let mut agent = RuleAgent;
+            for _ in 0..2000 {
+                if st.is_over() || (st.active == me && !matches!(st.phase, Phase::End)) {
+                    return;
+                }
+                let legal = st.legal_actions();
+                let a = agent.choose(st, &legal);
+                if st.step(&a).is_err() {
+                    return;
+                }
+            }
+        })
+    }
+
+    /// 効果を処理した直後の盤面 `c` の値打ち。
+    /// 自分のメインフェイズならメインフェイズに戻るまで、相手のターンなら自分のターンが来るまで進めてから点数を付ける。
+    fn value_after_effect(mut c: State, me: u8) -> f32 {
+        if c.active == me && c.phase == Phase::Main {
+            Self::advance_to_main(&mut c, me);
+        } else if c.active != me {
+            Self::play_out_opp_turn(&mut c, me);
+        }
+        Self::value(&c, me)
+    }
+
+    /// ブロックするか（rule-v4）。
+    ///
+    /// 負けずに止められるキャラがいれば、その中で一番BPの低いキャラで止める（止めても失うものがない）。
+    /// いなければ、「ブロックしない」と「負けるキャラで受ける」それぞれで、相手のターンの残りを先読みし、
+    /// 自分のターンが来たときの盤面の点数を比べる。ライフで受けたときのトリガーも先読みの中で処理する。
+    /// 自分のライフと山札の中身は知らないことにするため、混ぜ直して4通りの平均を取る。
+    fn block_v4(s: &State, me: u8, attacker: CardId, legal: &[Action]) -> Action {
+        const SAMPLES: u64 = 4;
+        let abp = s.bp(attacker);
+        let blockers: Vec<CardId> =
+            legal.iter().filter_map(|a| if let Action::Block { card } = a { Some(*card) } else { None }).collect();
+        if let Some(&b) = blockers.iter().filter(|&&b| s.bp(b) > abp).min_by_key(|&&b| s.bp(b)) {
+            return Action::Block { card: b };
+        }
+        // 点数が同じなら（どちらでも負けると読めたときなど）、BPの低いキャラで受けるほうを選ぶ。
+        let mut order: Vec<Action> = blockers.iter().map(|&card| Action::Block { card }).collect();
+        order.sort_by_key(|a| if let Action::Block { card } = a { s.bp(*card) } else { 0 });
+        order.push(Action::NoBlock);
+        let mut best = (f32::MIN, Action::NoBlock);
+        for a in order {
+            let mut sum = 0.0;
+            for k in 0..SAMPLES {
+                let mut c = Self::fair_clone(s, me, k);
+                if c.step(&a).is_err() {
+                    sum = f32::MIN;
+                    break;
+                }
+                Self::play_out_opp_turn(&mut c, me);
+                sum += Self::value(&c, me);
+            }
+            if sum > best.0 + 0.01 {
+                best = (sum, a);
+            }
+        }
+        best.1
+    }
+
     /// 自分の次の判断がメインフェイズに戻るまで（またはメインフェイズが終わるまで）、NPCの手で進める。
     /// メインフェイズに戻ったら true。
     fn advance_to_main(st: &mut State, me: u8) -> bool {
@@ -524,7 +683,8 @@ impl RuleAgent {
     }
 
     fn value(st: &State, me: u8) -> f32 {
-        eval::score(st, me, &Weights::default(), ENERGY_GOAL)
+        let w = Weights { life_curve: level() >= 4, ..Weights::default() };
+        eval::score(st, me, &w, ENERGY_GOAL)
     }
 
     /// メインフェイズの手を先読みで選ぶ。戻り値は（このメインフェイズを終えたときの点数, 最初の1手）。
@@ -724,7 +884,32 @@ impl RuleAgent {
             SelectFor::ActOn { acts, .. } => {
                 let opp_side = rest.first().is_some_and(|&c| s.cards[c as usize].owner != me);
                 let good_for_target = acts.iter().all(|a| matches!(a, Act::Activate | Act::Bp { .. } | Act::Grant { .. }));
-                if opp_side {
+                if opp_side && level() >= 4 && chosen.is_empty() && LOOKAHEAD.with(|l| l.get()) == 0 {
+                    // 相手のキャラは、候補ごとに効果を試し、盤面の点数＋厄介さの一番高いキャラを選ぶ。
+                    let mut opts: Vec<Option<CardId>> = rest.iter().copied().map(Some).collect();
+                    if done {
+                        opts.push(None);
+                    }
+                    let tried = opts.into_iter().filter_map(|o| {
+                        let mut c = Self::fair_clone(s, me, 0);
+                        match o {
+                            Some(card) => {
+                                c.step(&Action::Select { card }).ok()?;
+                                if matches!(c.decision, Decision::Select { .. }) {
+                                    c.step(&Action::DoneSelecting).ok()?;
+                                }
+                            }
+                            None => c.step(&Action::DoneSelecting).ok()?,
+                        }
+                        let v = Self::value_after_effect(c, me);
+                        Some((v + o.map_or(0.0, |card| 0.5 * eval::lingering(s, card)), o))
+                    });
+                    match tried.max_by(|a, b| a.0.total_cmp(&b.0)) {
+                        Some((_, Some(card))) => Some(Action::Select { card }),
+                        Some((_, None)) => Some(Action::DoneSelecting),
+                        None => take(by(&|c| s.bp(c))),
+                    }
+                } else if opp_side {
                     // 相手のキャラには、BPの高いものから。
                     take(by(&|c| s.bp(c)))
                 } else if good_for_target {
