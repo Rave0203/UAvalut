@@ -79,6 +79,62 @@ impl RuleAgent {
             .unwrap_or(Color::Yellow)
     }
 
+    /// エクストラドローをしたほうが得か。
+    ///
+    /// 「しない」と「する」のそれぞれで、このターンのメインフェイズの終わりまでNPCの手を先読みし、
+    /// 終わったときの盤面と手札の点数（`turn_value`）を比べる。APが1減って強い動きができなくなるなら
+    /// しないし、APが余る・手札に今使えるカードがないなら、引いた1枚の分だけ得をするのでする。
+    /// 山札の順番は知らないことにするため、先読みのたびに山札を混ぜ直し、何通りかの平均を取る。
+    fn extra_draw_pays(s: &State, me: u8) -> bool {
+        const SAMPLES: u64 = 6;
+        let seed = s.turn as u64 * 1_000_003 + s.players[me as usize].hand.iter().map(|&c| c as u64).sum::<u64>();
+        let mut sum = [0i64; 2];
+        for (i, use_it) in [false, true].into_iter().enumerate() {
+            for k in 0..SAMPLES {
+                let mut st = s.clone();
+                let mut rng = Rng::new(seed ^ ((k + 1) * 0x9E37_79B9));
+                rng.shuffle(&mut st.players[me as usize].deck);
+                if st.step(&Action::ExtraDraw { use_it }).is_err() {
+                    return false;
+                }
+                sum[i] += Self::rollout_main(st, me) as i64;
+            }
+        }
+        sum[1] > sum[0]
+    }
+
+    /// 盤面 `st` から、自分のメインフェイズが終わるまでNPCの手で進め、そのときの点数を返す。
+    fn rollout_main(mut st: State, me: u8) -> i32 {
+        let mut agent = RuleAgent;
+        for _ in 0..500 {
+            if st.is_over() || st.active != me || matches!(st.decision, Decision::Attack { .. }) {
+                break;
+            }
+            let legal = st.legal_actions();
+            let a = agent.choose(&st, &legal);
+            if st.step(&a).is_err() {
+                break;
+            }
+        }
+        Self::turn_value(&st, me)
+    }
+
+    /// メインフェイズを終えたときの点数。
+    /// フロントLのキャラ（50＋BP÷100）、エナジー（4まで1につき40）、手札（1枚8）を足し、
+    /// 相手のフロントLのキャラ（アクティブなら50＋BP÷100、レストなら10）を引く。
+    fn turn_value(st: &State, me: u8) -> i32 {
+        if st.is_over() {
+            return if st.winner == Some(me) { 100_000 } else { -100_000 };
+        }
+        let pl = &st.players[me as usize];
+        let opp = &st.players[1 - me as usize];
+        let color = Self::color(st, me);
+        let mine: i32 = pl.front.iter().map(|&c| 50 + st.bp(c) / 100).sum();
+        let theirs: i32 = opp.front.iter().map(|&c| if st.cards[c as usize].rested { 10 } else { 50 + st.bp(c) / 100 }).sum();
+        let energy = st.energy(me, color).min(ENERGY_GOAL) as i32 * 40;
+        mine + energy + pl.hand.len() as i32 * 8 - theirs
+    }
+
     /// 自分のターンで、まだアタックフェイズ前か（BPアップやブロックされない効果が活きる）。
     fn before_attack(s: &State, me: u8) -> bool {
         s.active == me && matches!(s.phase, Phase::Start | Phase::Move | Phase::Main)
@@ -254,7 +310,7 @@ impl RuleAgent {
                 // 自己対戦で測った表に従う。差がはっきりしない形は「序盤キャラが2枚未満なら引き直す」（src/mulligan.rs）。
                 Some(Action::Mulligan { redraw: crate::mulligan::decide(s, me, Self::color(s, me)) })
             }
-            Decision::ExtraDraw { .. } => Some(Action::ExtraDraw { use_it: pl.ap_total >= 3 && pl.hand.len() <= 5 }),
+            Decision::ExtraDraw { .. } => Some(Action::ExtraDraw { use_it: Self::extra_draw_pays(s, me) }),
             Decision::Move { selected, .. } => {
                 // 動かすキャラの組み合わせを決め、1枚ずつ選んでから確定する。
                 let cands: Vec<CardId> = legal
