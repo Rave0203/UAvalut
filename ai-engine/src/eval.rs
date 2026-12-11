@@ -29,11 +29,13 @@ pub struct Weights {
     pub life: f32,
     /// 自分のエナジー1つ（目標に届くまで）。
     pub energy: f32,
+    /// 残り少ないライフを重く数えるか（残り3枚目を1.5、2枚目を2、最後の1枚を3と数える）。
+    pub life_curve: bool,
 }
 
 impl Default for Weights {
     fn default() -> Self {
-        Weights { attack_now: 2.0, attack_next: 1.0, defend: 1.5, impact: 1.0, hand: 1.0, front: 1.0, life: 1.0, energy: 2.5 }
+        Weights { attack_now: 2.0, attack_next: 1.0, defend: 1.5, impact: 1.0, hand: 1.0, front: 1.0, life: 1.0, energy: 2.5, life_curve: true }
     }
 }
 
@@ -107,10 +109,57 @@ pub fn score(s: &State, me: u8, w: &Weights, energy_goal: u32) -> f32 {
 
     v += w.hand * (pl.hand.len() as f32 - opp.hand.len() as f32);
     v += w.front * (pl.front.len() as f32 - opp.front.len() as f32);
-    v += w.life * (pl.life.len() as f32 - opp.life.len() as f32);
+    let life = |n: usize| -> f32 {
+        if w.life_curve {
+            (1..=n).map(|i| match i {
+                1 => 3.0,
+                2 => 2.0,
+                3 => 1.5,
+                _ => 1.0,
+            }).sum()
+        } else {
+            n as f32
+        }
+    };
+    v += w.life * (life(pl.life.len()) - life(opp.life.len()));
     let color = pl.front.iter().chain(&pl.energy).chain(&pl.hand).chain(&pl.deck).map(|&c| s.cards[c as usize].def.color).next();
     if let Some(color) = color {
         v += w.energy * s.energy(me, color).min(energy_goal) as f32;
+    }
+    v
+}
+
+/// 盤面に残しておくと厄介なキャラの点（除去の対象を選ぶときの順位にだけ使う）。
+///
+/// 場にいるあいだ働き続ける効果を、カードの効果データから数える。
+/// 【常時】の効果（手札にある間だけのものと【ステップ】を除く）、【アタックフェイズ終了時】【移動した時】【アタック時】【起動メイン】が
+/// 1つにつき1点、【インパクト】は1につき1点。【レイド】の枠の中の効果は、レイドしているときだけ数える。
+/// 除去を使うかどうかには使わない（ユーザーの判断、strategy-theory.md 2-6）。
+pub fn lingering(s: &State, c: CardId) -> f32 {
+    use crate::card::{Event, Keyword, Static, Zone};
+    let raided = s.is_raided(c);
+    let mut v = 0.0;
+    for ab in &s.cards[c as usize].def.abilities {
+        if ab.raid_only && !raided {
+            continue;
+        }
+        match ab.when.event {
+            Event::Continuous if ab.when.zone == Some(Zone::Hand) => {}
+            Event::Continuous => {
+                let only_step = !ab.statics.is_empty()
+                    && ab.statics.iter().all(|st| matches!(st, Static::Keyword { keyword: Keyword::Step, .. }));
+                if !only_step {
+                    v += 1.0;
+                }
+                for st in &ab.statics {
+                    if let Static::Keyword { keyword: Keyword::Impact, value } = st {
+                        v += value.unwrap_or(1) as f32;
+                    }
+                }
+            }
+            Event::EndOfOwnAttackPhase | Event::OnMoved | Event::OnAttack | Event::ActivateMain => v += 1.0,
+            _ => {}
+        }
     }
     v
 }

@@ -2,7 +2,7 @@
 //!
 //! 使い方: `cargo run --release --bin selfplay -- 10000`（試合数。省略すると1000）
 //! `--log ファイル名` を付けると、1試合1行のJSONで対戦ログを書き出す。
-//! `--agents npc,random` のように書くと、デッキ1・デッキ2の手の選び方を決める（random、npc、npc2（ひとつ前のNPC）。省略すると両方 random）。
+//! `--agents npc,random` のように書くと、デッキ1・デッキ2の手の選び方を決める（random、npc、npc2・npc3（前の版のNPC）。省略すると両方 random）。
 
 use std::io::Write;
 use std::time::Instant;
@@ -25,9 +25,10 @@ fn main() {
     let make = |name: &str, seed: u64| -> Box<dyn Agent> {
         match name {
             "npc" => Box::new(RuleAgent),
-            "npc2" => Box::new(LegacyAgent),
+            "npc2" => Box::new(LegacyAgent(2)),
+            "npc3" => Box::new(LegacyAgent(3)),
             "random" => Box::new(RandomAgent(Rng::new(seed))),
-            other => panic!("知らない手の選び方: {other}（random、npc、npc2）"),
+            other => panic!("知らない手の選び方: {other}（random、npc、npc2、npc3）"),
         }
     };
     let mut log_out = log_path.map(|p| {
