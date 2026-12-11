@@ -1,0 +1,541 @@
+//! 手を選ぶ部品（エージェント）。
+//!
+//! - `RandomAgent`: 選べる行動からランダムに1つ選ぶ
+//! - `RuleAgent`: 決まった考え方（ルール）で選ぶNPC。考え方は docs/npc.md
+//!
+//! どちらも `choose(state, legal)` で、`legal`（選べる行動の一覧）から1つ返す。
+
+use crate::card::{Act, CardType, Color, Condition, Cost, Event, Line, Side, Static, Step};
+use crate::engine::{Action, Area, CardId, Decision, OptionFor, Phase, SelectFor, State, TrigMode, YesNoFor, LINE_MAX};
+use crate::rng::Rng;
+
+/// 手を選ぶ部品。
+pub trait Agent {
+    fn name(&self) -> String;
+    fn choose(&mut self, s: &State, legal: &[Action]) -> Action;
+}
+
+/// ランダムに選ぶ。
+pub struct RandomAgent(pub Rng);
+
+impl Agent for RandomAgent {
+    fn name(&self) -> String {
+        "random".into()
+    }
+    fn choose(&mut self, _s: &State, legal: &[Action]) -> Action {
+        legal[self.0.below(legal.len())].clone()
+    }
+}
+
+/// 決まった考え方で選ぶNPC。
+#[derive(Default)]
+pub struct RuleAgent;
+
+/// エナジーをこの数までそろえる（2デッキとも必要エナジーの最大は4）。
+const ENERGY_GOAL: u32 = 4;
+
+impl Agent for RuleAgent {
+    fn name(&self) -> String {
+        "rule-v2".into()
+    }
+
+    fn choose(&mut self, s: &State, legal: &[Action]) -> Action {
+        let pick = self.decide(s, legal);
+        match pick {
+            Some(a) if legal.contains(&a) => a,
+            _ => legal[0].clone(),
+        }
+    }
+}
+
+/// 手札や山札のカードの「残しておきたさ」。捨てるときは低いものから捨てる。
+fn keep_value(s: &State, id: CardId) -> i32 {
+    let def = s.cards[id as usize].def;
+    let mut v = def.req as i32 * 10 + def.bp.unwrap_or(0) as i32 / 1000;
+    if def.raid.is_some() {
+        v += 20;
+    }
+    if def.card_type == CardType::Event {
+        v += 15;
+    }
+    v
+}
+
+impl RuleAgent {
+    fn me(s: &State) -> u8 {
+        s.decision.player().unwrap_or(s.active)
+    }
+
+    /// 自分のデッキの色（エナジーLの判定に使う）。
+    fn color(s: &State, p: u8) -> Color {
+        let pl = &s.players[p as usize];
+        pl.hand
+            .iter()
+            .chain(&pl.deck)
+            .chain(&pl.front)
+            .chain(&pl.energy)
+            .map(|&c| s.cards[c as usize].def.color)
+            .next()
+            .unwrap_or(Color::Yellow)
+    }
+
+    /// エクストラドローをしたほうが得か。
+    ///
+    /// 「しない」と「する」のそれぞれで、このターンのメインフェイズの終わりまでNPCの手を先読みし、
+    /// 終わったときの盤面と手札の点数（`turn_value`）を比べる。APが1減って強い動きができなくなるなら
+    /// しないし、APが余る・手札に今使えるカードがないなら、引いた1枚の分だけ得をするのでする。
+    /// 山札の順番は知らないことにするため、先読みのたびに山札を混ぜ直し、何通りかの平均を取る。
+    fn extra_draw_pays(s: &State, me: u8) -> bool {
+        const SAMPLES: u64 = 6;
+        let seed = s.turn as u64 * 1_000_003 + s.players[me as usize].hand.iter().map(|&c| c as u64).sum::<u64>();
+        let mut sum = [0i64; 2];
+        for (i, use_it) in [false, true].into_iter().enumerate() {
+            for k in 0..SAMPLES {
+                let mut st = s.clone();
+                let mut rng = Rng::new(seed ^ ((k + 1) * 0x9E37_79B9));
+                rng.shuffle(&mut st.players[me as usize].deck);
+                if st.step(&Action::ExtraDraw { use_it }).is_err() {
+                    return false;
+                }
+                sum[i] += Self::rollout_main(st, me) as i64;
+            }
+        }
+        sum[1] > sum[0]
+    }
+
+    /// 盤面 `st` から、自分のメインフェイズが終わるまでNPCの手で進め、そのときの点数を返す。
+    fn rollout_main(mut st: State, me: u8) -> i32 {
+        let mut agent = RuleAgent;
+        for _ in 0..500 {
+            if st.is_over() || st.active != me || matches!(st.decision, Decision::Attack { .. }) {
+                break;
+            }
+            let legal = st.legal_actions();
+            let a = agent.choose(&st, &legal);
+            if st.step(&a).is_err() {
+                break;
+            }
+        }
+        Self::turn_value(&st, me)
+    }
+
+    /// メインフェイズを終えたときの点数。
+    /// フロントLのキャラ（50＋BP÷100）、エナジー（4まで1につき40）、手札（1枚8）を足し、
+    /// 相手のフロントLのキャラ（アクティブなら50＋BP÷100、レストなら10）を引く。
+    fn turn_value(st: &State, me: u8) -> i32 {
+        if st.is_over() {
+            return if st.winner == Some(me) { 100_000 } else { -100_000 };
+        }
+        let pl = &st.players[me as usize];
+        let opp = &st.players[1 - me as usize];
+        let color = Self::color(st, me);
+        let mine: i32 = pl.front.iter().map(|&c| 50 + st.bp(c) / 100).sum();
+        let theirs: i32 = opp.front.iter().map(|&c| if st.cards[c as usize].rested { 10 } else { 50 + st.bp(c) / 100 }).sum();
+        let energy = st.energy(me, color).min(ENERGY_GOAL) as i32 * 40;
+        mine + energy + pl.hand.len() as i32 * 8 - theirs
+    }
+
+    /// 自分のターンで、まだアタックフェイズ前か（BPアップやブロックされない効果が活きる）。
+    fn before_attack(s: &State, me: u8) -> bool {
+        s.active == me && matches!(s.phase, Phase::Start | Phase::Move | Phase::Main)
+    }
+
+    /// エナジーLにあるカードが今出しているエナジーの数（004 の条件付き+1も含む）。
+    fn gen_now(s: &State, c: CardId) -> i32 {
+        let mut g = s.cards[c as usize].def.gen.unwrap_or(0) as i32;
+        s.for_each_static(c, |st| {
+            if let Static::GenEnergy { amount } = st {
+                g += *amount as i32;
+            }
+        });
+        g
+    }
+
+    /// フロントLにいるキャラの値打ち。アクティブならアタックかブロックに使える。
+    /// 自分のアタックフェイズ以降のレストのキャラは、エンドフェイズでアクティブになるので、アクティブと同じに数える（次の1回アクティブにならないキャラは除く）。
+    fn front_value(s: &State, c: CardId) -> i32 {
+        let me = s.cards[c as usize].owner;
+        let untaps_soon = s.active == me && matches!(s.phase, Phase::Attack | Phase::End);
+        let card = &s.cards[c as usize];
+        if card.rested && (card.frozen || !untaps_soon) {
+            10
+        } else {
+            50 + s.bp(c) / 100
+        }
+    }
+
+    /// キャラが `from` から `to` へ移動した時の効果（【移動した時】）の値打ち。
+    /// カード番号ではなく、カードの効果データから読む。
+    fn move_bonus(s: &State, me: u8, c: CardId, from: Line, to: Line) -> i32 {
+        let pre = Self::before_attack(s, me);
+        let raided = s.is_raided(c);
+        let opp_front = &s.players[1 - me as usize].front;
+        let opp_active_front = opp_front.iter().any(|&o| !s.cards[o as usize].rested);
+        let opp_rested_front = opp_front.iter().filter(|&&o| s.cards[o as usize].rested).count();
+        let mut v = 0;
+        for ab in &s.cards[c as usize].def.abilities {
+            if ab.when.event != Event::OnMoved || (ab.raid_only && !raided) {
+                continue;
+            }
+            if ab.when.from.is_some_and(|f| f != from) || ab.when.to.is_some_and(|t| t != to) {
+                continue;
+            }
+            // 4レイドタマモの「相手フロントLのレストのキャラが1枚以下なら」。
+            if let Some(Condition::OppFrontRestedAtMost { count }) = &ab.condition {
+                if opp_rested_front > *count as usize {
+                    continue;
+                }
+            }
+            for st in &ab.steps {
+                match st {
+                    Step::Draw { count, .. } => v += 30 * *count as i32,
+                    Step::ActOn { target, acts, .. } => {
+                        for a in acts {
+                            match a {
+                                // 自分のBPアップやブロックされない効果は、これからアタックするときだけ活きる。
+                                Act::Bp { amount } if target.this && to == Line::Front && pre => v += amount / 100,
+                                Act::Grant { .. } if target.this && to == Line::Front && pre => v += 20,
+                                Act::Rest if target.side == Some(Side::Opp) && opp_active_front => v += 30,
+                                _ => {}
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        v
+    }
+
+    /// `moving` のキャラをそれぞれ別のラインへ動かしたあとの盤面の点数。
+    /// ラインがあふれる動かし方と、エナジーが目標（今が目標より少なければ今の数）を割る動かし方は None。
+    fn plan_score(s: &State, me: u8, moving: &[CardId]) -> Option<i32> {
+        let pl = &s.players[me as usize];
+        let color = Self::color(s, me);
+        let before = s.energy(me, color) as i32;
+        let mut energy = before;
+        let (mut front_n, mut energy_n) = (pl.front.len(), pl.energy.len());
+        let mut v: i32 = pl.front.iter().filter(|c| !moving.contains(c)).map(|&c| Self::front_value(s, c)).sum();
+        for &c in moving {
+            let def = s.cards[c as usize].def;
+            match s.cards[c as usize].area {
+                Area::Front => {
+                    front_n -= 1;
+                    energy_n += 1;
+                    if def.color == color {
+                        energy += def.gen.unwrap_or(0) as i32;
+                    }
+                    v += Self::move_bonus(s, me, c, Line::Front, Line::Energy);
+                }
+                Area::Energy => {
+                    front_n += 1;
+                    energy_n -= 1;
+                    if def.color == color {
+                        energy -= Self::gen_now(s, c);
+                    }
+                    v += Self::front_value(s, c) + Self::move_bonus(s, me, c, Line::Energy, Line::Front);
+                }
+                _ => return None,
+            }
+            // 同じ点数なら、動かす枚数の少ないほうを選ぶ。
+            v -= 1;
+        }
+        if front_n > LINE_MAX || energy_n > LINE_MAX || energy < before.min(ENERGY_GOAL as i32) {
+            return None;
+        }
+        Some(v)
+    }
+
+    /// 同時に動かすキャラの組み合わせ（移動フェイズと 006）のうち、一番点数の高いもの。
+    /// 候補は多くても8枚なので、全部の組み合わせを試す。
+    fn best_plan(s: &State, me: u8, cands: &[CardId]) -> Vec<CardId> {
+        let n = cands.len().min(10);
+        let mut best = (Self::plan_score(s, me, &[]).unwrap_or(i32::MIN), Vec::new());
+        for mask in 1u32..(1 << n) {
+            let set: Vec<CardId> = (0..n).filter(|i| mask >> i & 1 == 1).map(|i| cands[i]).collect();
+            if let Some(sc) = Self::plan_score(s, me, &set) {
+                if sc > best.0 {
+                    best = (sc, set);
+                }
+            }
+        }
+        best.1
+    }
+
+    /// キャラ1枚を別ラインへ動かす効果で、一番得をするキャラと、その得の大きさ。
+    fn best_single_move(s: &State, me: u8, cands: &[CardId]) -> Option<(i32, CardId)> {
+        let base = Self::plan_score(s, me, &[])?;
+        cands.iter().filter_map(|&c| Self::plan_score(s, me, &[c]).map(|v| (v - base, c))).max()
+    }
+
+    /// 【起動メイン】が「自分のキャラ1枚を別ラインへ」だけのとき（1オグリ）の点数。
+    /// 動かして得る点から、レストになる分と手札を1枚捨てる分を引く。
+    /// カードを出すより後に使うよう、点数は35までにする。
+    fn activate_move_score(s: &State, me: u8, card: CardId, ability: u8) -> i32 {
+        let Some(ab) = s.activate_abilities(card).nth(ability as usize) else { return -1 };
+        let only_move = matches!(ab.steps.as_slice(), [Step::ActOn { target, acts, .. }]
+            if target.side == Some(Side::Own) && acts.iter().all(|a| matches!(a, Act::MoveLine)));
+        if !only_move {
+            return -1;
+        }
+        let pl = &s.players[me as usize];
+        let mut cost = 0;
+        for c in &ab.when.costs {
+            match c {
+                Cost::RestSelf if s.cards[card as usize].area == Area::Front => cost += Self::front_value(s, card),
+                Cost::RestSelf => {}
+                Cost::Discard { count } => {
+                    // 捨てたあとも手札が残るときだけ使う。
+                    if pl.hand.len() <= *count as usize {
+                        return -1;
+                    }
+                    cost += 20 * *count as i32;
+                }
+            }
+        }
+        let field: Vec<CardId> = pl.front.iter().chain(&pl.energy).copied().filter(|&c| c != card).collect();
+        match Self::best_single_move(s, me, &field) {
+            Some((gain, _)) if gain - cost > 0 => (gain - cost).min(35),
+            _ => -1,
+        }
+    }
+
+    /// NPCが選ぶ行動。決めきれないときは None（そのときは `choose` が legal の先頭を選ぶ）。
+    pub fn decide(&mut self, s: &State, legal: &[Action]) -> Option<Action> {
+        let me = Self::me(s);
+        let pl = &s.players[me as usize];
+        match &s.decision {
+            Decision::Halt => Some(Action::Continue),
+            Decision::Mulligan { .. } => {
+                // 自己対戦で測った表に従う。差がはっきりしない形は「序盤キャラが2枚未満なら引き直す」（src/mulligan.rs）。
+                Some(Action::Mulligan { redraw: crate::mulligan::decide(s, me, Self::color(s, me)) })
+            }
+            Decision::ExtraDraw { .. } => Some(Action::ExtraDraw { use_it: Self::extra_draw_pays(s, me) }),
+            Decision::Move { selected, .. } => {
+                // 動かすキャラの組み合わせを決め、1枚ずつ選んでから確定する。
+                let cands: Vec<CardId> = legal
+                    .iter()
+                    .filter_map(|a| if let Action::ToggleMove { card } = a { Some(*card) } else { None })
+                    .collect();
+                let plan = Self::best_plan(s, me, &cands);
+                let next = selected
+                    .iter()
+                    .find(|c| !plan.contains(c))
+                    .or_else(|| plan.iter().find(|c| !selected.contains(c)));
+                Some(match next {
+                    Some(&card) => Action::ToggleMove { card },
+                    None => Action::ConfirmMoves,
+                })
+            }
+            Decision::Main { .. } => {
+                let best = legal.iter().map(|a| (Self::main_score(s, me, a), a)).max_by_key(|(sc, _)| *sc);
+                match best {
+                    Some((sc, a)) if sc > 0 => Some(a.clone()),
+                    _ => Some(Action::EndMain),
+                }
+            }
+            Decision::Attack { .. } => {
+                // アタックしても自分のキャラは退場しないので、アクティブなキャラは全員アタックする。BPの高い順。
+                legal
+                    .iter()
+                    .filter(|a| matches!(a, Action::Attack { .. }))
+                    .max_by_key(|a| if let Action::Attack { card } = a { s.bp(*card) } else { 0 })
+                    .cloned()
+                    .or(Some(Action::EndAttack))
+            }
+            Decision::Block { attacker, .. } => {
+                let abp = s.bp(*attacker);
+                let blockers: Vec<CardId> = legal
+                    .iter()
+                    .filter_map(|a| if let Action::Block { card } = a { Some(*card) } else { None })
+                    .collect();
+                // 負けずに止められるなら、止められる中で一番BPの低いキャラで。
+                if let Some(&b) = blockers.iter().filter(|&&b| s.bp(b) > abp).min_by_key(|&&b| s.bp(b)) {
+                    return Some(Action::Block { card: b });
+                }
+                // ライフが少ないときは、一番BPの低いキャラで受ける。
+                if pl.life.len() <= 2 {
+                    if let Some(&b) = blockers.iter().min_by_key(|&&b| s.bp(b)) {
+                        return Some(Action::Block { card: b });
+                    }
+                }
+                Some(Action::NoBlock)
+            }
+            Decision::TriggerCheck { .. } => {
+                // トリガーは使う。【レイド】はレイドを優先する。使えないなら使わない。
+                legal
+                    .iter()
+                    .find(|a| matches!(a, Action::UseTrigger { mode: TrigMode::Raid, .. }))
+                    .or_else(|| legal.iter().find(|a| matches!(a, Action::UseTrigger { .. })))
+                    .or_else(|| legal.iter().find(|a| matches!(a, Action::SkipTrigger { .. })))
+                    .cloned()
+            }
+            // 裏向きのライフは中身が分からないので、どれを選んでも同じ。先頭を選ぶ。
+            Decision::PickLife { .. } => legal.iter().find(|a| matches!(a, Action::PickLife { .. })).cloned(),
+            // 同時に起きた効果の順番は、先に起きたものから。
+            Decision::ResolveOrder { .. } => Some(Action::Resolve { index: 0 }),
+            Decision::Select { cands, chosen, min, max, purpose, .. } => {
+                Self::select(s, me, cands, chosen, *min, *max, purpose)
+            }
+            Decision::YesNo { purpose, .. } => Some(match purpose {
+                YesNoFor::May { .. } => Action::Yes,
+                YesNoFor::RaidToFront { .. } => {
+                    if pl.front.len() < LINE_MAX {
+                        Action::Yes
+                    } else {
+                        Action::No
+                    }
+                }
+            }),
+            Decision::Choice { n, purpose, .. } => Some(Action::ChooseOption {
+                index: match purpose {
+                    OptionFor::Instead { .. } => 1,
+                    OptionFor::ActivateAp { .. } => n - 1,
+                    OptionFor::PlaceLine { .. } => {
+                        let color = Self::color(s, me);
+                        if pl.energy.len() < LINE_MAX && s.energy(me, color) < ENERGY_GOAL {
+                            1
+                        } else {
+                            0
+                        }
+                    }
+                },
+            }),
+            Decision::Remove { cands, .. } => cands.iter().min_by_key(|&&c| s.bp(c)).map(|&card| Action::Remove { card }),
+            _ => None,
+        }
+    }
+
+    /// メインフェイズの行動の点数。一番高いものを選び、0以下ならメインフェイズを終える。
+    fn main_score(s: &State, me: u8, a: &Action) -> i32 {
+        let pl = &s.players[me as usize];
+        let opp = &s.players[1 - me as usize];
+        let color = Self::color(s, me);
+        let energy = s.energy(me, color);
+        match *a {
+            Action::Raid { card, .. } => 100 + s.cards[card as usize].def.bp.unwrap_or(0) as i32 / 100,
+            Action::UseEvent { card } => {
+                let def = s.cards[card as usize].def;
+                let ko_target = opp.front.iter().any(|&c| s.bp(c) >= 3000);
+                match def.no.as_str() {
+                    // 相手のキャラを退場・レストにするイベント
+                    "UA59BT/UPD-1-031" | "UA59BT/UPD-1-098" => {
+                        if ko_target {
+                            80
+                        } else {
+                            -1
+                        }
+                    }
+                    // APカードをアクティブにするイベント: レストのAPがあり、ほかに出せるカードがあるとき
+                    "UA59BT/UPD-1-029" | "UA59BT/UPD-1-099" => {
+                        if pl.ap_total - pl.ap_active >= 2 && pl.hand.len() >= 3 {
+                            30
+                        } else {
+                            -1
+                        }
+                    }
+                    // ロード・オブ・ウオッカ: 手札にレイドできるカードがあるとき
+                    "UA59BT/UPD-1-100" => {
+                        let raider = pl.hand.iter().any(|&c| c != card && !s.raid_targets(me, c).is_empty());
+                        if raider && pl.ap_active >= 2 {
+                            90
+                        } else {
+                            -1
+                        }
+                    }
+                    _ => 10,
+                }
+            }
+            Action::Play { card, line } => {
+                let def = s.cards[card as usize].def;
+                let full = s.line(me, line).len() >= LINE_MAX;
+                if full {
+                    return -1;
+                }
+                match line {
+                    Line::Energy if energy < ENERGY_GOAL => 50 + def.gen.unwrap_or(0) as i32 * 10 - def.bp.unwrap_or(0) as i32 / 1000,
+                    Line::Energy => -1,
+                    Line::Front => 40 + def.bp.unwrap_or(0) as i32 / 500,
+                }
+            }
+            Action::Activate { card, ability } => Self::activate_move_score(s, me, card, ability),
+            _ => 0,
+        }
+    }
+
+    fn select(
+        s: &State,
+        me: u8,
+        cands: &[CardId],
+        chosen: &[CardId],
+        min: u8,
+        max: u8,
+        purpose: &SelectFor,
+    ) -> Option<Action> {
+        let done = chosen.len() >= min as usize;
+        let full = chosen.len() >= max as usize;
+        let rest: Vec<CardId> = cands.iter().copied().filter(|c| !chosen.contains(c)).collect();
+        let take = |c: Option<CardId>| -> Option<Action> {
+            match c {
+                Some(card) if !full => Some(Action::Select { card }),
+                _ if done => Some(Action::DoneSelecting),
+                _ => rest.first().map(|&card| Action::Select { card }),
+            }
+        };
+        let by = |f: &dyn Fn(CardId) -> i32| rest.iter().copied().max_by_key(|&c| f(c));
+        match purpose {
+            SelectFor::ActOn { acts, .. } if acts.iter().all(|a| matches!(a, Act::MoveLine)) => {
+                // 自分のキャラ1枚を別ラインへ（1オグリ、3タマモ、2タマモ（ドロー） など）。得になるキャラがいれば動かす。
+                if !chosen.is_empty() && done {
+                    return Some(Action::DoneSelecting);
+                }
+                match Self::best_single_move(s, me, &rest) {
+                    Some((gain, card)) if gain > 0 || !done => Some(Action::Select { card }),
+                    _ if done => Some(Action::DoneSelecting),
+                    _ => rest.first().map(|&card| Action::Select { card }),
+                }
+            }
+            SelectFor::ActOn { acts, .. } => {
+                let opp_side = rest.first().is_some_and(|&c| s.cards[c as usize].owner != me);
+                let good_for_target = acts.iter().all(|a| matches!(a, Act::Activate | Act::Bp { .. } | Act::Grant { .. }));
+                if opp_side {
+                    // 相手のキャラには、BPの高いものから。
+                    take(by(&|c| s.bp(c)))
+                } else if good_for_target {
+                    // 自分のキャラを強くするなら、フロントLのBPの高いキャラ（レストを優先）。
+                    if !chosen.is_empty() && done {
+                        return Some(Action::DoneSelecting);
+                    }
+                    take(by(&|c| {
+                        let front = s.cards[c as usize].area == crate::engine::Area::Front;
+                        s.bp(c) + if front { 10_000 } else { 0 } + if s.cards[c as usize].rested { 5_000 } else { 0 }
+                    }))
+                } else if done {
+                    // 自分のキャラを動かす・退場させるなどは、選ばなくてよいなら選ばない。
+                    Some(Action::DoneSelecting)
+                } else {
+                    take(by(&|c| -s.bp(c)))
+                }
+            }
+            SelectFor::LookPick { .. } | SelectFor::PlayFromHand { .. } => {
+                if !chosen.is_empty() && done {
+                    return Some(Action::DoneSelecting);
+                }
+                take(by(&|c| keep_value(s, c)))
+            }
+            SelectFor::Discard | SelectFor::HandLimit | SelectFor::ActivateDiscard { .. } => {
+                take(by(&|c| -keep_value(s, c)))
+            }
+            SelectFor::MassMove => {
+                // 006 のアタックフェイズ終了時の移動。移動フェイズと同じ考え方で組み合わせを決める。
+                let plan = Self::best_plan(s, me, cands);
+                match plan.iter().find(|c| !chosen.contains(c)) {
+                    Some(&card) if !full => Some(Action::Select { card }),
+                    _ if done => Some(Action::DoneSelecting),
+                    _ => rest.first().map(|&card| Action::Select { card }),
+                }
+            }
+            SelectFor::RaidTarget { .. } => take(rest.first().copied()),
+        }
+    }
+}

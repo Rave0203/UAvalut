@@ -1,0 +1,602 @@
+[
+  {
+    "color": "GREEN",
+    "first": true,
+    "core": 0,
+    "cheap": 0,
+    "keep_games": 8,
+    "keep_wins": 0,
+    "redraw_games": 3,
+    "redraw_wins": 1
+  },
+  {
+    "color": "GREEN",
+    "first": true,
+    "core": 0,
+    "cheap": 1,
+    "keep_games": 43,
+    "keep_wins": 3,
+    "redraw_games": 49,
+    "redraw_wins": 8
+  },
+  {
+    "color": "GREEN",
+    "first": true,
+    "core": 0,
+    "cheap": 2,
+    "keep_games": 188,
+    "keep_wins": 41,
+    "redraw_games": 151,
+    "redraw_wins": 21
+  },
+  {
+    "color": "GREEN",
+    "first": true,
+    "core": 0,
+    "cheap": 3,
+    "keep_games": 332,
+    "keep_wins": 117,
+    "redraw_games": 305,
+    "redraw_wins": 46
+  },
+  {
+    "color": "GREEN",
+    "first": true,
+    "core": 0,
+    "cheap": 4,
+    "keep_games": 456,
+    "keep_wins": 187,
+    "redraw_games": 492,
+    "redraw_wins": 80
+  },
+  {
+    "color": "GREEN",
+    "first": true,
+    "core": 1,
+    "cheap": 0,
+    "keep_games": 37,
+    "keep_wins": 0,
+    "redraw_games": 34,
+    "redraw_wins": 5
+  },
+  {
+    "color": "GREEN",
+    "first": true,
+    "core": 1,
+    "cheap": 1,
+    "keep_games": 344,
+    "keep_wins": 31,
+    "redraw_games": 327,
+    "redraw_wins": 73
+  },
+  {
+    "color": "GREEN",
+    "first": true,
+    "core": 1,
+    "cheap": 2,
+    "keep_games": 991,
+    "keep_wins": 207,
+    "redraw_games": 949,
+    "redraw_wins": 162
+  },
+  {
+    "color": "GREEN",
+    "first": true,
+    "core": 1,
+    "cheap": 3,
+    "keep_games": 1252,
+    "keep_wins": 349,
+    "redraw_games": 1225,
+    "redraw_wins": 213
+  },
+  {
+    "color": "GREEN",
+    "first": true,
+    "core": 1,
+    "cheap": 4,
+    "keep_games": 1127,
+    "keep_wins": 402,
+    "redraw_games": 1121,
+    "redraw_wins": 175
+  },
+  {
+    "color": "GREEN",
+    "first": true,
+    "core": 2,
+    "cheap": 0,
+    "keep_games": 593,
+    "keep_wins": 7,
+    "redraw_games": 596,
+    "redraw_wins": 131
+  },
+  {
+    "color": "GREEN",
+    "first": true,
+    "core": 2,
+    "cheap": 1,
+    "keep_games": 2334,
+    "keep_wins": 135,
+    "redraw_games": 2467,
+    "redraw_wins": 485
+  },
+  {
+    "color": "GREEN",
+    "first": true,
+    "core": 2,
+    "cheap": 2,
+    "keep_games": 3802,
+    "keep_wins": 482,
+    "redraw_games": 3776,
+    "redraw_wins": 781
+  },
+  {
+    "color": "GREEN",
+    "first": true,
+    "core": 2,
+    "cheap": 3,
+    "keep_games": 2583,
+    "keep_wins": 572,
+    "redraw_games": 2609,
+    "redraw_wins": 498
+  },
+  {
+    "color": "GREEN",
+    "first": true,
+    "core": 2,
+    "cheap": 4,
+    "keep_games": 910,
+    "keep_wins": 261,
+    "redraw_games": 896,
+    "redraw_wins": 150
+  },
+  {
+    "color": "GREEN",
+    "first": false,
+    "core": 0,
+    "cheap": 0,
+    "keep_games": 3,
+    "keep_wins": 0,
+    "redraw_games": 10,
+    "redraw_wins": 3
+  },
+  {
+    "color": "GREEN",
+    "first": false,
+    "core": 0,
+    "cheap": 1,
+    "keep_games": 51,
+    "keep_wins": 6,
+    "redraw_games": 53,
+    "redraw_wins": 13
+  },
+  {
+    "color": "GREEN",
+    "first": false,
+    "core": 0,
+    "cheap": 2,
+    "keep_games": 173,
+    "keep_wins": 44,
+    "redraw_games": 179,
+    "redraw_wins": 30
+  },
+  {
+    "color": "GREEN",
+    "first": false,
+    "core": 0,
+    "cheap": 3,
+    "keep_games": 336,
+    "keep_wins": 132,
+    "redraw_games": 316,
+    "redraw_wins": 56
+  },
+  {
+    "color": "GREEN",
+    "first": false,
+    "core": 0,
+    "cheap": 4,
+    "keep_games": 473,
+    "keep_wins": 189,
+    "redraw_games": 493,
+    "redraw_wins": 92
+  },
+  {
+    "color": "GREEN",
+    "first": false,
+    "core": 1,
+    "cheap": 0,
+    "keep_games": 39,
+    "keep_wins": 2,
+    "redraw_games": 44,
+    "redraw_wins": 13
+  },
+  {
+    "color": "GREEN",
+    "first": false,
+    "core": 1,
+    "cheap": 1,
+    "keep_games": 344,
+    "keep_wins": 33,
+    "redraw_games": 326,
+    "redraw_wins": 57
+  },
+  {
+    "color": "GREEN",
+    "first": false,
+    "core": 1,
+    "cheap": 2,
+    "keep_games": 954,
+    "keep_wins": 238,
+    "redraw_games": 909,
+    "redraw_wins": 188
+  },
+  {
+    "color": "GREEN",
+    "first": false,
+    "core": 1,
+    "cheap": 3,
+    "keep_games": 1287,
+    "keep_wins": 388,
+    "redraw_games": 1218,
+    "redraw_wins": 248
+  },
+  {
+    "color": "GREEN",
+    "first": false,
+    "core": 1,
+    "cheap": 4,
+    "keep_games": 1093,
+    "keep_wins": 372,
+    "redraw_games": 1093,
+    "redraw_wins": 197
+  },
+  {
+    "color": "GREEN",
+    "first": false,
+    "core": 2,
+    "cheap": 0,
+    "keep_games": 577,
+    "keep_wins": 7,
+    "redraw_games": 608,
+    "redraw_wins": 147
+  },
+  {
+    "color": "GREEN",
+    "first": false,
+    "core": 2,
+    "cheap": 1,
+    "keep_games": 2410,
+    "keep_wins": 173,
+    "redraw_games": 2460,
+    "redraw_wins": 569
+  },
+  {
+    "color": "GREEN",
+    "first": false,
+    "core": 2,
+    "cheap": 2,
+    "keep_games": 3777,
+    "keep_wins": 612,
+    "redraw_games": 3679,
+    "redraw_wins": 784
+  },
+  {
+    "color": "GREEN",
+    "first": false,
+    "core": 2,
+    "cheap": 3,
+    "keep_games": 2520,
+    "keep_wins": 623,
+    "redraw_games": 2657,
+    "redraw_wins": 561
+  },
+  {
+    "color": "GREEN",
+    "first": false,
+    "core": 2,
+    "cheap": 4,
+    "keep_games": 963,
+    "keep_wins": 308,
+    "redraw_games": 955,
+    "redraw_wins": 188
+  },
+  {
+    "color": "YELLOW",
+    "first": true,
+    "core": 0,
+    "cheap": 0,
+    "keep_games": 49,
+    "keep_wins": 13,
+    "redraw_games": 42,
+    "redraw_wins": 27
+  },
+  {
+    "color": "YELLOW",
+    "first": true,
+    "core": 0,
+    "cheap": 1,
+    "keep_games": 408,
+    "keep_wins": 222,
+    "redraw_games": 367,
+    "redraw_wins": 271
+  },
+  {
+    "color": "YELLOW",
+    "first": true,
+    "core": 0,
+    "cheap": 2,
+    "keep_games": 980,
+    "keep_wins": 723,
+    "redraw_games": 1003,
+    "redraw_wins": 732
+  },
+  {
+    "color": "YELLOW",
+    "first": true,
+    "core": 0,
+    "cheap": 3,
+    "keep_games": 1255,
+    "keep_wins": 937,
+    "redraw_games": 1290,
+    "redraw_wins": 930
+  },
+  {
+    "color": "YELLOW",
+    "first": true,
+    "core": 0,
+    "cheap": 4,
+    "keep_games": 1364,
+    "keep_wins": 1001,
+    "redraw_games": 1389,
+    "redraw_wins": 965
+  },
+  {
+    "color": "YELLOW",
+    "first": true,
+    "core": 1,
+    "cheap": 0,
+    "keep_games": 169,
+    "keep_wins": 58,
+    "redraw_games": 173,
+    "redraw_wins": 120
+  },
+  {
+    "color": "YELLOW",
+    "first": true,
+    "core": 1,
+    "cheap": 1,
+    "keep_games": 945,
+    "keep_wins": 484,
+    "redraw_games": 943,
+    "redraw_wins": 687
+  },
+  {
+    "color": "YELLOW",
+    "first": true,
+    "core": 1,
+    "cheap": 2,
+    "keep_games": 1957,
+    "keep_wins": 1451,
+    "redraw_games": 1905,
+    "redraw_wins": 1362
+  },
+  {
+    "color": "YELLOW",
+    "first": true,
+    "core": 1,
+    "cheap": 3,
+    "keep_games": 1966,
+    "keep_wins": 1534,
+    "redraw_games": 2062,
+    "redraw_wins": 1492
+  },
+  {
+    "color": "YELLOW",
+    "first": true,
+    "core": 1,
+    "cheap": 4,
+    "keep_games": 1293,
+    "keep_wins": 1008,
+    "redraw_games": 1264,
+    "redraw_wins": 839
+  },
+  {
+    "color": "YELLOW",
+    "first": true,
+    "core": 2,
+    "cheap": 0,
+    "keep_games": 297,
+    "keep_wins": 81,
+    "redraw_games": 301,
+    "redraw_wins": 203
+  },
+  {
+    "color": "YELLOW",
+    "first": true,
+    "core": 2,
+    "cheap": 1,
+    "keep_games": 1181,
+    "keep_wins": 632,
+    "redraw_games": 1180,
+    "redraw_wins": 817
+  },
+  {
+    "color": "YELLOW",
+    "first": true,
+    "core": 2,
+    "cheap": 2,
+    "keep_games": 1684,
+    "keep_wins": 1257,
+    "redraw_games": 1661,
+    "redraw_wins": 1192
+  },
+  {
+    "color": "YELLOW",
+    "first": true,
+    "core": 2,
+    "cheap": 3,
+    "keep_games": 1075,
+    "keep_wins": 847,
+    "redraw_games": 1076,
+    "redraw_wins": 746
+  },
+  {
+    "color": "YELLOW",
+    "first": true,
+    "core": 2,
+    "cheap": 4,
+    "keep_games": 377,
+    "keep_wins": 305,
+    "redraw_games": 344,
+    "redraw_wins": 241
+  },
+  {
+    "color": "YELLOW",
+    "first": false,
+    "core": 0,
+    "cheap": 0,
+    "keep_games": 60,
+    "keep_wins": 27,
+    "redraw_games": 45,
+    "redraw_wins": 30
+  },
+  {
+    "color": "YELLOW",
+    "first": false,
+    "core": 0,
+    "cheap": 1,
+    "keep_games": 364,
+    "keep_wins": 220,
+    "redraw_games": 387,
+    "redraw_wins": 284
+  },
+  {
+    "color": "YELLOW",
+    "first": false,
+    "core": 0,
+    "cheap": 2,
+    "keep_games": 951,
+    "keep_wins": 756,
+    "redraw_games": 951,
+    "redraw_wins": 711
+  },
+  {
+    "color": "YELLOW",
+    "first": false,
+    "core": 0,
+    "cheap": 3,
+    "keep_games": 1305,
+    "keep_wins": 1023,
+    "redraw_games": 1321,
+    "redraw_wins": 983
+  },
+  {
+    "color": "YELLOW",
+    "first": false,
+    "core": 0,
+    "cheap": 4,
+    "keep_games": 1399,
+    "keep_wins": 1013,
+    "redraw_games": 1347,
+    "redraw_wins": 957
+  },
+  {
+    "color": "YELLOW",
+    "first": false,
+    "core": 1,
+    "cheap": 0,
+    "keep_games": 156,
+    "keep_wins": 57,
+    "redraw_games": 152,
+    "redraw_wins": 118
+  },
+  {
+    "color": "YELLOW",
+    "first": false,
+    "core": 1,
+    "cheap": 1,
+    "keep_games": 912,
+    "keep_wins": 545,
+    "redraw_games": 964,
+    "redraw_wins": 725
+  },
+  {
+    "color": "YELLOW",
+    "first": false,
+    "core": 1,
+    "cheap": 2,
+    "keep_games": 1921,
+    "keep_wins": 1466,
+    "redraw_games": 1903,
+    "redraw_wins": 1429
+  },
+  {
+    "color": "YELLOW",
+    "first": false,
+    "core": 1,
+    "cheap": 3,
+    "keep_games": 1989,
+    "keep_wins": 1602,
+    "redraw_games": 2000,
+    "redraw_wins": 1489
+  },
+  {
+    "color": "YELLOW",
+    "first": false,
+    "core": 1,
+    "cheap": 4,
+    "keep_games": 1249,
+    "keep_wins": 1005,
+    "redraw_games": 1229,
+    "redraw_wins": 878
+  },
+  {
+    "color": "YELLOW",
+    "first": false,
+    "core": 2,
+    "cheap": 0,
+    "keep_games": 314,
+    "keep_wins": 85,
+    "redraw_games": 286,
+    "redraw_wins": 223
+  },
+  {
+    "color": "YELLOW",
+    "first": false,
+    "core": 2,
+    "cheap": 1,
+    "keep_games": 1139,
+    "keep_wins": 641,
+    "redraw_games": 1209,
+    "redraw_wins": 904
+  },
+  {
+    "color": "YELLOW",
+    "first": false,
+    "core": 2,
+    "cheap": 2,
+    "keep_games": 1668,
+    "keep_wins": 1292,
+    "redraw_games": 1770,
+    "redraw_wins": 1292
+  },
+  {
+    "color": "YELLOW",
+    "first": false,
+    "core": 2,
+    "cheap": 3,
+    "keep_games": 1176,
+    "keep_wins": 958,
+    "redraw_games": 1092,
+    "redraw_wins": 804
+  },
+  {
+    "color": "YELLOW",
+    "first": false,
+    "core": 2,
+    "cheap": 4,
+    "keep_games": 397,
+    "keep_wins": 344,
+    "redraw_games": 344,
+    "redraw_wins": 246
+  }
+]
