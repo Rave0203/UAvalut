@@ -437,7 +437,7 @@ impl RuleAgent {
         let by = |f: &dyn Fn(CardId) -> i32| rest.iter().copied().max_by_key(|&c| f(c));
         match purpose {
             SelectFor::ActOn { acts, .. } if acts.iter().all(|a| matches!(a, Act::MoveLine)) => {
-                // 自分のキャラ1枚を別ラインへ（1オグリ、3タマモ、2タマモR など）。得になるキャラがいれば動かす。
+                // 自分のキャラ1枚を別ラインへ（1オグリ、3タマモ、2タマモ（ドロー） など）。得になるキャラがいれば動かす。
                 if !chosen.is_empty() && done {
                     return Some(Action::DoneSelecting);
                 }
