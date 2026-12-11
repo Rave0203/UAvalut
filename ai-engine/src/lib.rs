@@ -12,6 +12,7 @@ pub mod card;
 pub mod db;
 pub mod engine;
 pub mod log;
+pub mod mulligan;
 pub mod rng;
 pub mod scenario;
 pub mod testcase;

@@ -86,3 +86,45 @@ fn npc_decides_every_move_and_uses_moves() {
     assert!(to_energy > 0, "移動フェイズでフロントL→エナジーLへ一度も動かしていません");
     assert!(activate > 0, "【起動メイン】を一度も使っていません");
 }
+
+/// マリガンの確率の式が、実際にカードを混ぜて引いた結果と合うか。
+#[test]
+fn mulligan_odds_match_shuffling() {
+    use ua_engine::engine::CardId;
+    use ua_engine::mulligan;
+    let decks = ua_engine::db::decks();
+    let mut checked = 0;
+    for seed in 0..40u64 {
+        let s = State::new_game([&decks[0].1, &decks[1].1], (seed % 2) as u8, Config::default(), seed);
+        let me = s.decision.player().unwrap();
+        let (keep, redraw) = mulligan::odds(&s, me);
+        let pl = &s.players[me as usize];
+        let draws = if s.first == me { 3 } else { 4 };
+        let is_core = |c: CardId| s.cards[c as usize].def.raid.is_some();
+        let is_cheap = |c: CardId| {
+            let d = s.cards[c as usize].def;
+            d.card_type == ua_engine::card::CardType::Character && d.req <= 1 && d.raid.is_none()
+        };
+        let good = |hand: &[CardId], later: &[CardId]| {
+            hand.iter().filter(|&&c| is_cheap(c)).count() >= 2 && hand.iter().chain(later).any(|&c| is_core(c))
+        };
+        let mut rng = Rng::new(seed);
+        let trials = 20_000;
+        let (mut k, mut r) = (0, 0);
+        for _ in 0..trials {
+            let mut deck = pl.deck.clone();
+            rng.shuffle(&mut deck);
+            k += good(&pl.hand, &deck[..draws]) as u32;
+            let new_hand: Vec<CardId> = deck[..7].to_vec();
+            let mut later: Vec<CardId> = deck[7..].to_vec();
+            later.extend(&pl.hand);
+            rng.shuffle(&mut later);
+            r += good(&new_hand, &later[..draws]) as u32;
+        }
+        let (k, r) = (k as f64 / trials as f64, r as f64 / trials as f64);
+        assert!((k - keep).abs() < 0.015, "seed {seed}: 残す {keep:.3} と 混ぜた結果 {k:.3} が合いません");
+        assert!((r - redraw).abs() < 0.015, "seed {seed}: 引き直す {redraw:.3} と 混ぜた結果 {r:.3} が合いません");
+        checked += 1;
+    }
+    assert_eq!(checked, 40);
+}

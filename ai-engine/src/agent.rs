@@ -251,16 +251,8 @@ impl RuleAgent {
         match &s.decision {
             Decision::Halt => Some(Action::Continue),
             Decision::Mulligan { .. } => {
-                // 序盤に出せる（必要エナジー1以下の）キャラが2枚未満なら引き直す。
-                let cheap = pl
-                    .hand
-                    .iter()
-                    .filter(|&&c| {
-                        let d = s.cards[c as usize].def;
-                        d.card_type == CardType::Character && d.req <= 1
-                    })
-                    .count();
-                Some(Action::Mulligan { redraw: cheap < 2 })
+                // 自己対戦で測った表に従う。差がはっきりしない形は「序盤キャラが2枚未満なら引き直す」（src/mulligan.rs）。
+                Some(Action::Mulligan { redraw: crate::mulligan::decide(s, me, Self::color(s, me)) })
             }
             Decision::ExtraDraw { .. } => Some(Action::ExtraDraw { use_it: pl.ap_total >= 3 && pl.hand.len() <= 5 }),
             Decision::Move { selected, .. } => {
