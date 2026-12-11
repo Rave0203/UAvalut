@@ -285,7 +285,7 @@ pub enum Side {
 }
 
 /// 絞り込み。
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Filter {
     #[serde(rename = "type")]
@@ -330,7 +330,7 @@ pub struct InsteadIf {
 }
 
 /// 常に働く効果。
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, tag = "kind", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Static {
     Bp { amount: i32 },

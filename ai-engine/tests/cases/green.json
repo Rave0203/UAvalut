@@ -22,6 +22,7 @@
         { "player": 1, "do": "DoneSelecting" },
         { "player": 1, "do": "Select", "card": "scar089" },
         { "player": 1, "do": "DoneSelecting" },
+        { "player": 1, "do": "ChooseOption", "index": 1 },
         { "player": 1, "do": "DoneSelecting" },
         { "player": 1, "do": "Play", "card": "scar091", "line": "ENERGY" }
       ],
@@ -122,6 +123,35 @@
       "expect": [
         { "check": "bp", "card": "before", "eq": 3000 },
         { "check": "bp", "card": "after", "eq": 4000 }
+      ]
+    },
+    {
+      "id": "A14-effect-play-ignores-req",
+      "title": "072 の【カラー】トリガーで手札から登場させるときは、必要エナジーを満たしていなくてよい",
+      "source": ["effects-spec A14", "公式Q&A Q106"],
+      "setup": {
+        "active": 0, "phase": "ATTACK",
+        "players": [
+          { "front": [ { "card": "UA59BT/UPD-1-002", "as": "attacker", "state": "ACTIVE" } ] },
+          {
+            "hand": [ { "card": "UA59BT/UPD-1-070", "as": "vodka070" } ],
+            "life": [ { "card": "UA59BT/UPD-1-072", "as": "color072" } ],
+            "lifeFill": 2
+          }
+        ]
+      },
+      "actions": [
+        { "player": 0, "do": "Attack", "card": "attacker" },
+        { "player": 1, "do": "NoBlock" },
+        { "player": 0, "do": "PickLife", "card": "color072" },
+        { "player": 1, "do": "UseTrigger", "card": "color072" },
+        { "player": 1, "do": "Select", "card": "vodka070" },
+        { "player": 1, "do": "DoneSelecting" },
+        { "player": 1, "do": "ChooseOption", "index": 0 }
+      ],
+      "expect": [
+        { "check": "zone", "card": "vodka070", "eq": "FRONT" },
+        { "check": "state", "card": "vodka070", "eq": "ACTIVE" }
       ]
     },
     {
