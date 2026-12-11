@@ -1,13 +1,35 @@
 //! 手を選ぶ部品（エージェント）。
 //!
 //! - `RandomAgent`: 選べる行動からランダムに1つ選ぶ
-//! - `RuleAgent`: 決まった考え方（ルール）で選ぶNPC。考え方は docs/npc.md
+//! - `RuleAgent`: 決まった考え方（ルール）で選ぶNPC（rule-v3）。考え方は docs/npc.md
+//! - `LegacyAgent`: ひとつ前のNPC（rule-v2）。新しいNPCの強さを比べるために残している
 //!
 //! どちらも `choose(state, legal)` で、`legal`（選べる行動の一覧）から1つ返す。
 
 use crate::card::{Act, CardType, Color, Condition, Cost, Event, Line, Side, Static, Step};
 use crate::engine::{Action, Area, CardId, Decision, OptionFor, Phase, SelectFor, State, TrigMode, YesNoFor, LINE_MAX};
+use crate::eval::{self, Weights};
 use crate::rng::Rng;
+use std::cell::Cell;
+
+thread_local! {
+    /// rule-v2 の考え方で選んでいる最中か（`LegacyAgent` が立てる）。
+    static LEGACY: Cell<bool> = const { Cell::new(false) };
+    /// 先読みの中で選んでいる最中か。先読みの中では、メインフェイズを1手ずつの比べ方（`greedy_main`）で進める。
+    static LOOKAHEAD: Cell<u32> = const { Cell::new(0) };
+}
+
+fn legacy() -> bool {
+    LEGACY.with(|l| l.get())
+}
+
+/// 先読みの中で `f` を実行する。
+fn in_lookahead<T>(f: impl FnOnce() -> T) -> T {
+    LOOKAHEAD.with(|l| l.set(l.get() + 1));
+    let out = f();
+    LOOKAHEAD.with(|l| l.set(l.get() - 1));
+    out
+}
 
 /// 手を選ぶ部品。
 pub trait Agent {
@@ -34,9 +56,29 @@ pub struct RuleAgent;
 /// エナジーをこの数までそろえる（2デッキとも必要エナジーの最大は4）。
 const ENERGY_GOAL: u32 = 4;
 
-impl Agent for RuleAgent {
+/// ひとつ前のNPC（rule-v2）。メインフェイズとエクストラドローを、rule-v2 の点数で決める。
+#[derive(Default)]
+pub struct LegacyAgent;
+
+impl Agent for LegacyAgent {
     fn name(&self) -> String {
         "rule-v2".into()
+    }
+
+    fn choose(&mut self, s: &State, legal: &[Action]) -> Action {
+        let before = LEGACY.with(|l| l.replace(true));
+        let a = RuleAgent.choose(s, legal);
+        LEGACY.with(|l| l.set(before));
+        a
+    }
+}
+
+/// メインフェイズの先読みで、1手目の候補から2手目以降を読む数。
+const SEARCH_WIDTH: usize = 4;
+
+impl Agent for RuleAgent {
+    fn name(&self) -> String {
+        if legacy() { "rule-v2".into() } else { "rule-v3".into() }
     }
 
     fn choose(&mut self, s: &State, legal: &[Action]) -> Action {
@@ -97,7 +139,11 @@ impl RuleAgent {
                 if st.step(&Action::ExtraDraw { use_it }).is_err() {
                     return false;
                 }
-                sum[i] += Self::rollout_main(st, me) as i64;
+                sum[i] += if legacy() {
+                    Self::rollout_main(st, me) as i64
+                } else {
+                    (Self::finish_turn_value(st, me) * 100.0) as i64
+                };
             }
         }
         sum[1] > sum[0]
@@ -262,6 +308,40 @@ impl RuleAgent {
         best.1
     }
 
+    /// 移動フェイズで動かす組み合わせ（rule-v3）。
+    ///
+    /// `plan_score` で点の高い組み合わせを `MOVE_PLANS` 個まで選び、それぞれ動かしてからメインフェイズを
+    /// 1手ずつの比べ方で終えるまで先読みし、`eval::score` の一番高いものを選ぶ。
+    /// 動かした後にどのカードを出せるか（前を空けて出す、エナジーをそろえて重いカードを出す）まで見るため。
+    fn best_plan_v3(s: &State, me: u8, cands: &[CardId], selected: &[CardId]) -> Vec<CardId> {
+        const MOVE_PLANS: usize = 6;
+        let n = cands.len().min(10);
+        let mut plans: Vec<(i32, Vec<CardId>)> = Vec::new();
+        for mask in 0u32..(1 << n) {
+            let set: Vec<CardId> = (0..n).filter(|i| mask >> i & 1 == 1).map(|i| cands[i]).collect();
+            if let Some(sc) = Self::plan_score(s, me, &set) {
+                plans.push((sc, set));
+            }
+        }
+        plans.sort_by_key(|p| std::cmp::Reverse(p.0));
+        plans.truncate(MOVE_PLANS);
+        let seed = s.turn as u64 * 104_729 + s.players[me as usize].hand.iter().map(|&c| c as u64 * 17).sum::<u64>();
+        let mut best: Option<(f32, Vec<CardId>)> = None;
+        for (_, plan) in plans {
+            let mut c = s.clone();
+            Rng::new(seed).shuffle(&mut c.players[me as usize].deck);
+            let toggles = selected.iter().filter(|x| !plan.contains(x)).chain(plan.iter().filter(|x| !selected.contains(x)));
+            if toggles.map(|&card| c.step(&Action::ToggleMove { card })).any(|r| r.is_err()) || c.step(&Action::ConfirmMoves).is_err() {
+                continue;
+            }
+            let v = Self::finish_turn_value(c, me);
+            if best.as_ref().is_none_or(|b| v > b.0 + 0.01) {
+                best = Some((v, plan));
+            }
+        }
+        best.map(|b| b.1).unwrap_or_default()
+    }
+
     /// キャラ1枚を別ラインへ動かす効果で、一番得をするキャラと、その得の大きさ。
     fn best_single_move(s: &State, me: u8, cands: &[CardId]) -> Option<(i32, CardId)> {
         let base = Self::plan_score(s, me, &[])?;
@@ -317,7 +397,7 @@ impl RuleAgent {
                     .iter()
                     .filter_map(|a| if let Action::ToggleMove { card } = a { Some(*card) } else { None })
                     .collect();
-                let plan = Self::best_plan(s, me, &cands);
+                let plan = if legacy() { Self::best_plan(s, me, &cands) } else { Self::best_plan_v3(s, me, &cands, selected) };
                 let next = selected
                     .iter()
                     .find(|c| !plan.contains(c))
@@ -326,6 +406,10 @@ impl RuleAgent {
                     Some(&card) => Action::ToggleMove { card },
                     None => Action::ConfirmMoves,
                 })
+            }
+            Decision::Main { .. } if !legacy() => {
+                let depth = if LOOKAHEAD.with(|l| l.get()) > 0 { 0 } else { 1 };
+                Some(Self::search_main(s, me, depth).1.unwrap_or(Action::EndMain))
             }
             Decision::Main { .. } => {
                 let best = legal.iter().map(|a| (Self::main_score(s, me, a), a)).max_by_key(|(sc, _)| *sc);
@@ -403,6 +487,117 @@ impl RuleAgent {
             }),
             Decision::Remove { cands, .. } => cands.iter().min_by_key(|&&c| s.bp(c)).map(|&card| Action::Remove { card }),
             _ => None,
+        }
+    }
+
+    /// 自分の次の判断がメインフェイズに戻るまで（またはメインフェイズが終わるまで）、NPCの手で進める。
+    /// メインフェイズに戻ったら true。
+    fn advance_to_main(st: &mut State, me: u8) -> bool {
+        in_lookahead(|| {
+            let mut agent = RuleAgent;
+            for _ in 0..300 {
+                if st.is_over() || st.active != me {
+                    return false;
+                }
+                match st.decision {
+                    Decision::Main { player } if player == me => return true,
+                    Decision::Attack { .. } => return false,
+                    _ => {}
+                }
+                let legal = st.legal_actions();
+                let a = agent.choose(st, &legal);
+                if st.step(&a).is_err() {
+                    return false;
+                }
+            }
+            false
+        })
+    }
+
+    /// メインフェイズの1手 `a` を試した盤面。うまく試せなければ None。
+    fn try_main(st: &State, me: u8, a: &Action) -> Option<(State, f32)> {
+        let mut c = st.clone();
+        c.step(a).ok()?;
+        Self::advance_to_main(&mut c, me);
+        let v = Self::value(&c, me);
+        Some((c, v))
+    }
+
+    fn value(st: &State, me: u8) -> f32 {
+        eval::score(st, me, &Weights::default(), ENERGY_GOAL)
+    }
+
+    /// メインフェイズの手を先読みで選ぶ。戻り値は（このメインフェイズを終えたときの点数, 最初の1手）。
+    ///
+    /// 1手目はすべて試し、点数の高い `SEARCH_WIDTH` 個だけ2手目以降を読む（`depth` 回まで）。
+    /// 読み切ったあとは、1手ずつ一番点の上がる手を選んでいき（`greedy_main`）、どの手でも点が上がらなくなったら終える。
+    /// 山札の順番は知らないことにするため、最初に自分の山札を混ぜ直してから読む。
+    fn search_main(s: &State, me: u8, depth: u32) -> (f32, Option<Action>) {
+        let mut st = s.clone();
+        let seed = s.turn as u64 * 7_919 + s.players[me as usize].hand.iter().map(|&c| c as u64 * 31).sum::<u64>();
+        Rng::new(seed).shuffle(&mut st.players[me as usize].deck);
+        Self::search_from(&st, me, depth)
+    }
+
+    fn search_from(st: &State, me: u8, depth: u32) -> (f32, Option<Action>) {
+        let stop = Self::value(st, me);
+        let mut kids: Vec<(f32, State, Action)> = st
+            .legal_actions()
+            .into_iter()
+            .filter(|a| *a != Action::EndMain)
+            .filter_map(|a| Self::try_main(st, me, &a).map(|(c, v)| (v, c, a)))
+            .collect();
+        kids.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut best = (stop, None);
+        for (i, (v, child, a)) in kids.into_iter().enumerate() {
+            let at_main = matches!(child.decision, Decision::Main { player } if player == me) && !child.is_over();
+            let total = if !at_main {
+                v
+            } else if depth > 0 && i < SEARCH_WIDTH {
+                Self::search_from(&child, me, depth - 1).0
+            } else if depth == 0 && i == 0 {
+                Self::greedy_main(child, me)
+            } else {
+                // 読まない手は、その1手の点数で比べる。
+                v
+            };
+            // わずかな差では手を増やさない。
+            if total > best.0 + 0.01 {
+                best = (total, Some(a));
+            }
+        }
+        best
+    }
+
+    /// 1手ずつ、一番点の上がる手を選んでメインフェイズを終えるまで進めたときの点数。
+    fn greedy_main(mut st: State, me: u8) -> f32 {
+        for _ in 0..20 {
+            let stop = Self::value(&st, me);
+            let best = st
+                .legal_actions()
+                .into_iter()
+                .filter(|a| *a != Action::EndMain)
+                .filter_map(|a| Self::try_main(&st, me, &a))
+                .max_by(|a, b| a.1.total_cmp(&b.1));
+            match best {
+                Some((c, v)) if v > stop + 0.01 => {
+                    if c.is_over() || !matches!(c.decision, Decision::Main { player } if player == me) {
+                        return v;
+                    }
+                    st = c;
+                }
+                _ => return stop,
+            }
+        }
+        Self::value(&st, me)
+    }
+
+    /// ターンの初め（エクストラドローのあと）から、このターンのメインフェイズを終えるまで進めたときの点数。
+    fn finish_turn_value(mut st: State, me: u8) -> f32 {
+        if Self::advance_to_main(&mut st, me) {
+            Self::greedy_main(st, me)
+        } else {
+            Self::value(&st, me)
         }
     }
 
@@ -484,6 +679,37 @@ impl RuleAgent {
         };
         let by = |f: &dyn Fn(CardId) -> i32| rest.iter().copied().max_by_key(|&c| f(c));
         match purpose {
+            SelectFor::ActOn { acts, .. }
+                if acts.iter().all(|a| matches!(a, Act::MoveLine)) && !legacy() && chosen.is_empty() && s.active == me && s.phase == Phase::Main =>
+            {
+                // 自分のメインフェイズなら、動かす候補（と、選ばなくてよいなら「動かさない」）をそれぞれ試し、点数の高いほうを選ぶ。
+                let mut opts: Vec<Option<CardId>> = rest.iter().copied().map(Some).collect();
+                if done {
+                    opts.push(None);
+                }
+                let seed = s.turn as u64 * 15_485_863 + s.players[me as usize].hand.iter().map(|&c| c as u64 * 13).sum::<u64>();
+                let tried = opts.into_iter().filter_map(|o| {
+                    let mut c = s.clone();
+                    // 山札の順番は知らないことにするため、混ぜ直してから試す（どの候補も同じ混ぜ方）。
+                    Rng::new(seed).shuffle(&mut c.players[me as usize].deck);
+                    match o {
+                        Some(card) => {
+                            c.step(&Action::Select { card }).ok()?;
+                            if matches!(c.decision, Decision::Select { .. }) {
+                                c.step(&Action::DoneSelecting).ok()?;
+                            }
+                        }
+                        None => c.step(&Action::DoneSelecting).ok()?,
+                    }
+                    Self::advance_to_main(&mut c, me);
+                    Some((Self::value(&c, me), o))
+                });
+                match tried.max_by(|a, b| a.0.total_cmp(&b.0)) {
+                    Some((_, Some(card))) => Some(Action::Select { card }),
+                    Some((_, None)) => Some(Action::DoneSelecting),
+                    None => take(rest.first().copied()),
+                }
+            }
             SelectFor::ActOn { acts, .. } if acts.iter().all(|a| matches!(a, Act::MoveLine)) => {
                 // 自分のキャラ1枚を別ラインへ（1オグリ、3タマモ、2タマモ（ドロー） など）。得になるキャラがいれば動かす。
                 if !chosen.is_empty() && done {

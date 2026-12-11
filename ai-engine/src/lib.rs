@@ -3,6 +3,7 @@
 //! - `agent`: 手を選ぶ部品（ランダム、ルールで動くNPC）
 //! - `card`: カード効果データ（`data/cards.json`）の型
 //! - `engine`: ルール処理の本体
+//! - `eval`: 盤面の点数（NPCの物差し）
 //! - `log`: 対戦ログと、ログからの再生
 //! - `scenario`: テストケースの盤面を作る
 //! - `testcase`: テストケース（`tests/cases/*.json`）の型
@@ -11,6 +12,7 @@ pub mod agent;
 pub mod card;
 pub mod db;
 pub mod engine;
+pub mod eval;
 pub mod log;
 pub mod mulligan;
 pub mod rng;

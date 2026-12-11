@@ -128,3 +128,25 @@ fn mulligan_odds_match_shuffling() {
     }
     assert_eq!(checked, 40);
 }
+
+/// 有効アタック（相手がどう割り振ってブロックしても止められないアタック）の数え方。
+#[test]
+fn effective_attacks_count_best_blocks_and_unblockable() {
+    use ua_engine::engine::Area;
+    use ua_engine::eval::effective_attacks;
+    let mut s = State::empty(ua_engine::db::card_db(), Config::default(), 1);
+    let no = |n: &str| format!("UA59BT/UPD-1-{n}");
+    // 相手は 4レイドオグリ（4000）と 4レイドスカーレット（3000、レイドしていない）で止める。
+    let oguri4 = s.add_card(&no("006"), 1, Area::Front);
+    let scarlet3 = s.add_card(&no("090"), 1, Area::Front);
+    // 1オグリ（1500）と 3ヤエノ（3000）。4000を3ヤエノに、3000を1オグリに当てれば両方止まる。
+    // 4000を1オグリに当てると3ヤエノは止まらない（BPが同じならアタック側が勝つ）ので、割り振りを全部試す必要がある。
+    let oguri1 = s.add_card(&no("003"), 0, Area::Front);
+    let yaeno = s.add_card(&no("023"), 0, Area::Front);
+    assert_eq!(effective_attacks(&s, &[oguri1, yaeno], &[oguri4, scarlet3]), (0, 0));
+    // 2タマモ（トリガーなし、2000）は「BP4000以上にブロックされない」。止められるのは 3000 だけ。
+    let tamamo2 = s.add_card(&no("012"), 0, Area::Front);
+    assert_eq!(effective_attacks(&s, &[tamamo2, yaeno], &[oguri4, scarlet3]), (0, 0));
+    assert_eq!(effective_attacks(&s, &[tamamo2, oguri1, yaeno], &[oguri4, scarlet3]), (1, 0));
+    assert_eq!(effective_attacks(&s, &[tamamo2], &[oguri4]), (1, 0));
+}
