@@ -1,0 +1,10 @@
+[package]
+name = "ua-engine"
+version = "0.1.0"
+edition = "2021"
+description = "ユニオンアリーナ AI学習用ルールエンジン（設計段階: カードデータと型定義）"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

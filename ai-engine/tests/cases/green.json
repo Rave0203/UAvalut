@@ -1,0 +1,153 @@
+{
+  "cases": [
+    {
+      "id": "A7-effect-play-is-not-use",
+      "title": "071 の【登場時】で手札から出したキャラは「使用」に数えない。直前に使ったカードは 071 のまま",
+      "source": ["effects-spec A7", "公式Q&A Q2529"],
+      "setup": {
+        "active": 1, "phase": "MAIN",
+        "players": [
+          {},
+          {
+            "hand": [ { "card": "UA59BT/UPD-1-071", "as": "vodka071" }, { "card": "UA59BT/UPD-1-089", "as": "scar089" }, { "card": "UA59BT/UPD-1-091", "as": "scar091" } ],
+            "energy": [ { "card": "UA59BT/UPD-1-069", "as": "base" }, { "card": "UA59BT/UPD-1-091" } ],
+            "deck": [ { "card": "UA59BT/UPD-1-088" }, { "card": "UA59BT/UPD-1-088" }, { "card": "UA59BT/UPD-1-088" }, { "card": "UA59BT/UPD-1-088" }, { "card": "UA59BT/UPD-1-088" }, { "card": "UA59BT/UPD-1-088", "as": "drawn" } ],
+            "ap": { "total": 3, "active": 3 }
+          }
+        ]
+      },
+      "actions": [
+        { "player": 1, "do": "Raid", "card": "vodka071", "onto": "base" },
+        { "player": 1, "do": "No" },
+        { "player": 1, "do": "DoneSelecting" },
+        { "player": 1, "do": "Select", "card": "scar089" },
+        { "player": 1, "do": "DoneSelecting" },
+        { "player": 1, "do": "DoneSelecting" },
+        { "player": 1, "do": "Play", "card": "scar091", "line": "ENERGY" }
+      ],
+      "expect": [
+        { "check": "lastUsedFromHand", "player": 1, "eq": "scar091" },
+        { "check": "zone", "card": "drawn", "eq": "HAND" }
+      ]
+    },
+    {
+      "id": "092-cost-minus-two-after-raided-vodka",
+      "title": "直前にレイドしたウオッカを使っていれば、手札の 092 の消費APは2下がって0",
+      "source": ["effects-spec 092"],
+      "setup": {
+        "active": 1, "phase": "MAIN",
+        "players": [
+          {},
+          {
+            "hand": [ { "card": "UA59BT/UPD-1-073", "as": "vodka073" }, { "card": "UA59BT/UPD-1-092", "as": "scar092" } ],
+            "front": [ { "card": "UA59BT/UPD-1-069", "as": "base" } ],
+            "energy": [ { "card": "UA59BT/UPD-1-091" }, { "card": "UA59BT/UPD-1-088" } ],
+            "ap": { "total": 3, "active": 3 }
+          }
+        ]
+      },
+      "actions": [
+        { "player": 1, "do": "Raid", "card": "vodka073", "onto": "base" }
+      ],
+      "expect": [
+        { "check": "apCostInHand", "card": "scar092", "eq": 0 },
+        { "check": "apActive", "player": 1, "eq": 1 }
+      ]
+    },
+    {
+      "id": "072-cost-needs-req3-scarlet",
+      "title": "072 の軽減は、直前に使ったのが必要エナジー3以上のダイワスカーレットのときだけ",
+      "source": ["effects-spec 072"],
+      "setup": {
+        "active": 1, "phase": "MAIN",
+        "players": [
+          {},
+          {
+            "hand": [ { "card": "UA59BT/UPD-1-089", "as": "scar089" }, { "card": "UA59BT/UPD-1-072", "as": "vodka072" } ],
+            "energy": [ { "card": "UA59BT/UPD-1-088" } ],
+            "ap": { "total": 3, "active": 3 }
+          }
+        ]
+      },
+      "actions": [
+        { "player": 1, "do": "Play", "card": "scar089", "line": "ENERGY" },
+        { "player": 1, "do": "DoneSelecting" }
+      ],
+      "expect": [
+        { "check": "apCostInHand", "card": "vodka072", "eq": 1 }
+      ]
+    },
+    {
+      "id": "098-needs-scarlet-on-field",
+      "title": "098 は自分の場にダイワスカーレットがいないと使えない",
+      "source": ["effects-spec 098"],
+      "setup": {
+        "active": 1, "phase": "MAIN",
+        "players": [
+          { "front": [ { "card": "UA59BT/UPD-1-002" } ] },
+          {
+            "hand": [ { "card": "UA59BT/UPD-1-098", "as": "event098" } ],
+            "energy": [ { "card": "UA59BT/UPD-1-069" }, { "card": "UA59BT/UPD-1-069" }, { "card": "UA59BT/UPD-1-069" } ],
+            "ap": { "total": 3, "active": 3 }
+          }
+        ]
+      },
+      "actions": [],
+      "expect": [
+        { "check": "legal", "player": 1, "action": { "do": "UseEvent", "card": "event098" }, "eq": false }
+      ]
+    },
+    {
+      "id": "100-only-raids-after-use",
+      "title": "100 は使ったあとのレイドにだけ働く",
+      "source": ["effects-spec 100", "公式Q&A Q2538"],
+      "setup": {
+        "active": 1, "phase": "MAIN",
+        "players": [
+          {},
+          {
+            "hand": [ { "card": "UA59BT/UPD-1-100", "as": "lord" }, { "card": "UA59BT/UPD-1-092", "as": "scar092" } ],
+            "front": [ { "card": "UA59BT/UPD-1-088", "as": "base" } ],
+            "energy": [ { "card": "UA59BT/UPD-1-091" }, { "card": "UA59BT/UPD-1-069" } ],
+            "deck": [ { "card": "UA59BT/UPD-1-088", "as": "d1" }, { "card": "UA59BT/UPD-1-088", "as": "d2" }, { "card": "UA59BT/UPD-1-088", "as": "d3" }, { "card": "UA59BT/UPD-1-088", "as": "d4" } ],
+            "ap": { "total": 3, "active": 3 }
+          }
+        ]
+      },
+      "actions": [
+        { "player": 1, "do": "UseEvent", "card": "lord" },
+        { "player": 1, "do": "Raid", "card": "scar092", "onto": "base" }
+      ],
+      "expect": [
+        { "check": "bp", "card": "scar092", "eq": 5000 }
+      ]
+    },
+    {
+      "id": "068-optional-self-ko",
+      "title": "068 は登場時に自分を退場させてもよく、そうしたら1枚引き、さらに【退場時】で山札の上4枚を見る",
+      "source": ["effects-spec 068"],
+      "setup": {
+        "active": 1, "phase": "MAIN",
+        "players": [
+          {},
+          {
+            "hand": [ { "card": "UA59BT/UPD-1-068", "as": "takion" } ],
+            "deck": [ { "card": "UA59BT/UPD-1-088", "as": "drawn" }, { "card": "UA59BT/UPD-1-073", "as": "raider" }, { "card": "UA59BT/UPD-1-088" }, { "card": "UA59BT/UPD-1-088" }, { "card": "UA59BT/UPD-1-088" } ],
+            "ap": { "total": 3, "active": 3 }
+          }
+        ]
+      },
+      "actions": [
+        { "player": 1, "do": "Play", "card": "takion", "line": "ENERGY" },
+        { "player": 1, "do": "Yes" },
+        { "player": 1, "do": "Select", "card": "raider" },
+        { "player": 1, "do": "DoneSelecting" }
+      ],
+      "expect": [
+        { "check": "zone", "card": "takion", "eq": "TRASH" },
+        { "check": "zone", "card": "drawn", "eq": "HAND" },
+        { "check": "zone", "card": "raider", "eq": "HAND" }
+      ]
+    }
+  ]
+}

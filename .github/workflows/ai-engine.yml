@@ -1,0 +1,30 @@
+# AI学習用ルールエンジン（ai-engine フォルダ）のテストを動かす
+# ai-engine のファイルか cards-data.js が変わったときだけ動きます。
+name: AIエンジンのテスト
+
+on:
+  push:
+    paths:
+      - "ai-engine/**"
+      - "cards-data.js"
+      - ".github/workflows/ai-engine.yml"
+  pull_request:
+    paths:
+      - "ai-engine/**"
+      - "cards-data.js"
+      - ".github/workflows/ai-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-engine
+    steps:
+      - uses: actions/checkout@v4
+      - name: テストを実行
+        run: cargo test
