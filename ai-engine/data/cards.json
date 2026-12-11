@@ -1,0 +1,354 @@
+{
+  "schema": "ua-dsl/1",
+  "note": "書き方は docs/dsl.md。読みの根拠は docs/effects-spec.md（カード番号の下3桁で対応）。",
+  "cards": [
+    {
+      "no": "UA59BT/UPD-1-002", "name": "オグリキャップ", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [],
+      "trigger": { "kind": "ACTIVE", "steps": [
+        { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [ { "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 } ] }
+      ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-003", "name": "オグリキャップ", "type": "CHARACTER", "color": "YELLOW",
+      "req": 1, "ap": 1, "bp": 1500, "gen": 1,
+      "abilities": [
+        { "id": "raided", "when": { "event": "ON_RAIDED_UPON" }, "steps": [
+          { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1 }, "do": [ { "act": "MOVE_LINE" } ] }
+        ] },
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [ { "cost": "REST_SELF" }, { "cost": "DISCARD", "count": 1 } ] }, "steps": [
+          { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [ { "act": "MOVE_LINE" } ] }
+        ] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [ { "op": "DRAW", "count": 1 } ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-004", "name": "オグリキャップ", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 2500, "gen": 1,
+      "abilities": [
+        { "id": "energy", "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [ { "type": "SELF_IN_ZONE", "zone": "ENERGY" }, { "type": "SELF_ACTIVE" } ] },
+          "statics": [ { "kind": "GEN_ENERGY", "amount": 1 } ] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA59BT/UPD-1-006", "name": "オグリキャップ", "type": "CHARACTER", "color": "YELLOW",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "オグリキャップ" },
+      "abilities": [
+        { "id": "attack_end_move", "raidOnly": true, "when": { "event": "END_OF_OWN_ATTACK_PHASE" }, "condition": { "type": "SELF_IN_ZONE", "zone": "FRONT" },
+          "limit": { "oncePerTurnByName": true }, "steps": [ { "op": "MASS_MOVE" } ] },
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [ { "op": "ACTIVATE_AP", "min": 1, "max": 1 } ] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [ { "op": "TRIGGER_RAID" } ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-008", "name": "サクラチヨノオー", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 500, "gen": 1,
+      "abilities": [
+        { "id": "on_ko", "when": { "event": "ON_KO" }, "steps": [ { "op": "DRAW", "count": 1 } ] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [ { "op": "DRAW", "count": 1 } ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-010", "name": "スーパークリーク", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 2000, "gen": 2,
+      "abilities": [
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "statics": [ { "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" } ] },
+        { "id": "protect", "when": { "event": "CONTINUOUS" }, "condition": { "type": "SELF_IN_ZONE", "zone": "FRONT" },
+          "scope": { "side": "OWN", "zones": ["FRONT"], "filter": { "bpMax": 3000 } },
+          "statics": [ { "kind": "UNTARGETABLE", "by": "OPP_CHARACTER_EFFECTS" } ] },
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [
+          { "op": "LOOK_TOP", "id": "look", "count": 7, "pick": { "min": 0, "max": 1, "filter": { "type": "CHARACTER", "hasRaid": true } } },
+          { "op": "DISCARD", "count": 1, "if": { "step": "look", "picked": 1 } }
+        ] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA59BT/UPD-1-011", "name": "タマモクロス", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 1000, "gen": 1,
+      "abilities": [
+        { "id": "on_move", "when": { "event": "ON_MOVED" }, "steps": [
+          { "op": "ACT_ON", "target": { "self": true }, "do": [
+            { "act": "BP", "amount": 1000 },
+            { "act": "GRANT", "static": { "kind": "UNBLOCKABLE_BY", "filter": { "bpMin": 4000 } } }
+          ] }
+        ] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [
+        { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [ { "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 } ] }
+      ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-012", "name": "タマモクロス", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [
+        { "id": "step", "when": { "event": "CONTINUOUS" }, "statics": [ { "kind": "KEYWORD", "keyword": "STEP" } ] },
+        { "id": "unblockable", "when": { "event": "CONTINUOUS" }, "statics": [ { "kind": "UNBLOCKABLE_BY", "filter": { "bpMin": 4000 } } ] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA59BT/UPD-1-013", "name": "タマモクロス", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 2500, "gen": 2,
+      "abilities": [
+        { "id": "step", "when": { "event": "CONTINUOUS" }, "statics": [ { "kind": "KEYWORD", "keyword": "STEP" } ] },
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [
+          { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1 }, "do": [ { "act": "MOVE_LINE" } ] }
+        ] }
+      ],
+      "trigger": { "kind": "COLOR", "steps": [
+        { "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1 }, "do": [ { "act": "REST" }, { "act": "FREEZE" } ] }
+      ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-014", "name": "タマモクロス", "type": "CHARACTER", "color": "YELLOW",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "タマモクロス" },
+      "abilities": [
+        { "id": "step", "raidOnly": true, "when": { "event": "CONTINUOUS" }, "statics": [ { "kind": "KEYWORD", "keyword": "STEP" } ] },
+        { "id": "to_front", "raidOnly": true, "when": { "event": "ON_MOVED", "from": "ENERGY", "to": "FRONT" },
+          "condition": { "type": "OPP_FRONT_RESTED_AT_MOST", "count": 1 }, "steps": [
+          { "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1 }, "do": [ { "act": "REST" } ] }
+        ] },
+        { "id": "to_energy", "raidOnly": true, "when": { "event": "ON_MOVED", "from": "FRONT", "to": "ENERGY" }, "steps": [ { "op": "DRAW", "count": 1 } ] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [ { "op": "TRIGGER_RAID" } ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-015", "name": "ニシノフラワー", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [ { "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 } ] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [ { "op": "DRAW", "count": 1 } ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-023", "name": "ヤエノムテキ", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 1,
+      "abilities": [
+        { "id": "step", "when": { "event": "CONTINUOUS" }, "statics": [ { "kind": "KEYWORD", "keyword": "STEP" } ] },
+        { "id": "to_front", "when": { "event": "ON_MOVED", "from": "ENERGY", "to": "FRONT" }, "steps": [
+          { "op": "ACT_ON", "target": { "self": true }, "do": [ { "act": "BP", "amount": 1000 } ] }
+        ] },
+        { "id": "to_energy", "when": { "event": "ON_MOVED", "from": "FRONT", "to": "ENERGY" }, "steps": [ { "op": "DRAW", "count": 1 } ] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [
+        { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [ { "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 } ] }
+      ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-029", "name": "秋川 やよい", "type": "EVENT", "color": "YELLOW",
+      "req": 3, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [ { "op": "ACTIVATE_AP", "min": 0, "max": 2 } ] }
+      ],
+      "trigger": { "kind": "FINAL", "steps": [
+        { "op": "DECK_TOP_TO_LIFE", "count": 1, "if": { "cond": { "type": "OWN_LIFE_AT_MOST", "count": 0 } } }
+      ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-031", "name": "駆けよ、駆けよ、駆けよ！！", "type": "EVENT", "color": "YELLOW",
+      "req": 4, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [
+          { "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "bpMax": 5000 } },
+            "do": [ { "act": "REST" }, { "act": "FREEZE" } ],
+            "insteadIf": { "cond": { "type": "OWN_FIELD_HAS_NAME", "name": "オグリキャップ" }, "optional": true, "do": [ { "act": "KO" } ] } }
+        ] }
+      ],
+      "trigger": { "kind": "SPECIAL", "steps": [
+        { "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1 }, "do": [ { "act": "KO" } ] }
+      ] }
+    },
+    {
+      "no": "UA59ST/UPD-1-110", "name": "タマモクロス", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [
+        { "id": "step", "when": { "event": "CONTINUOUS" }, "statics": [ { "kind": "KEYWORD", "keyword": "STEP" } ] },
+        { "id": "on_play_or_ko", "when": { "event": "ON_PLAY", "alsoOn": ["ON_KO"] }, "steps": [
+          { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "excludeSelf": true, "filter": { "keyword": "STEP" } },
+            "do": [ { "act": "MOVE_LINE" } ] }
+        ] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [ { "op": "DRAW", "count": 1 } ] }
+    },
+
+    {
+      "no": "UA59BT/UPD-1-068", "name": "アグネスタキオン", "type": "CHARACTER", "color": "GREEN",
+      "req": 0, "ap": 1, "bp": 1000, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [
+          { "op": "MAY", "id": "selfko", "steps": [ { "op": "ACT_ON", "target": { "self": true }, "do": [ { "act": "KO" } ] } ] },
+          { "op": "DRAW", "count": 1, "if": { "step": "selfko", "done": true } }
+        ] },
+        { "id": "on_ko", "when": { "event": "ON_KO" }, "steps": [
+          { "op": "LOOK_TOP", "id": "look", "count": 4, "pick": { "min": 0, "max": 1, "filter": { "hasRaid": true, "color": "GREEN" } } }
+        ] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [ { "op": "DRAW", "count": 1 } ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-069", "name": "ウオッカ", "type": "CHARACTER", "color": "GREEN",
+      "req": 0, "ap": 1, "bp": 1000, "gen": 1,
+      "abilities": [
+        { "id": "bp", "when": { "event": "CONTINUOUS" },
+          "condition": { "type": "ALL", "of": [ { "type": "MY_TURN" }, { "type": "OWN_FIELD_HAS_NAME", "name": "ダイワスカーレット" } ] },
+          "statics": [ { "kind": "BP", "amount": 2000 } ] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA59BT/UPD-1-070", "name": "ウオッカ", "type": "CHARACTER", "color": "GREEN",
+      "req": 1, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [
+        { "id": "unblockable", "when": { "event": "CONTINUOUS" }, "condition": { "type": "OWN_FIELD_HAS_NAME", "name": "ダイワスカーレット" },
+          "statics": [ { "kind": "UNBLOCKABLE_BY", "filter": { "raided": true } } ] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [
+        { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [ { "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 } ] }
+      ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-071", "name": "ウオッカ", "type": "CHARACTER", "color": "GREEN",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "raid": { "onto": "ウオッカ" },
+      "abilities": [
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [
+          { "op": "LOOK_TOP", "id": "look", "count": 5, "pick": { "min": 0, "max": 1, "filter": { "type": "CHARACTER" } } },
+          { "op": "PLAY_FROM_HAND", "min": 0, "max": 1, "state": "REST", "filter": { "type": "CHARACTER", "color": "GREEN", "reqMax": 2, "apEq": 1 } }
+        ] }
+      ],
+      "trigger": { "kind": "GET", "steps": [ { "op": "ADD_THIS_TO_HAND" } ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-072", "name": "ウオッカ", "type": "CHARACTER", "color": "GREEN",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "abilities": [
+        { "id": "cost", "when": { "event": "CONTINUOUS", "zone": "HAND" },
+          "condition": { "type": "LAST_USED_FROM_HAND", "name": "ダイワスカーレット", "reqMin": 3 },
+          "statics": [ { "kind": "AP_COST", "amount": -1 } ] }
+      ],
+      "trigger": { "kind": "COLOR", "steps": [
+        { "op": "PLAY_FROM_HAND", "min": 1, "max": 1, "state": "ACTIVE", "filter": { "type": "CHARACTER", "color": "GREEN", "reqMax": 2, "apEq": 1 } }
+      ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-073", "name": "ウオッカ", "type": "CHARACTER", "color": "GREEN",
+      "req": 3, "ap": 2, "bp": 4000, "gen": 1,
+      "raid": { "onto": "ウオッカ" },
+      "abilities": [
+        { "id": "cost", "when": { "event": "CONTINUOUS", "zone": "HAND" },
+          "condition": { "type": "LAST_USED_FROM_HAND", "name": "ダイワスカーレット" },
+          "statics": [ { "kind": "AP_COST", "amount": -1, "amountIfThatRaided": -2 } ] },
+        { "id": "my_turn", "raidOnly": true, "when": { "event": "CONTINUOUS" }, "condition": { "type": "MY_TURN" },
+          "statics": [ { "kind": "BP", "amount": 1000 }, { "kind": "KEYWORD", "keyword": "IMPACT", "value": 1 } ] },
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [
+          { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1 },
+            "do": [ { "act": "GRANT", "static": { "kind": "UNBLOCKABLE_BY", "filter": { "bpMax": 3000 } } } ] }
+        ] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [ { "op": "TRIGGER_RAID" } ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-088", "name": "ダイワスカーレット", "type": "CHARACTER", "color": "GREEN",
+      "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [],
+      "trigger": { "kind": "DRAW", "steps": [ { "op": "DRAW", "count": 1 } ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-089", "name": "ダイワスカーレット", "type": "CHARACTER", "color": "GREEN",
+      "req": 1, "ap": 1, "bp": 1500, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [
+          { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "excludeSelf": true }, "do": [ { "act": "BP", "amount": 1000 } ] }
+        ] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [
+        { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [ { "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 } ] }
+      ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-090", "name": "ダイワスカーレット", "type": "CHARACTER", "color": "GREEN",
+      "req": 4, "ap": 1, "bp": 3000, "gen": 1,
+      "raid": { "onto": "ダイワスカーレット" },
+      "abilities": [
+        { "id": "nullify", "raidOnly": true, "when": { "event": "CONTINUOUS" }, "statics": [ { "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" } ] },
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "condition": { "type": "USED_JUST_BEFORE_THIS", "name": "ウオッカ" },
+          "steps": [ { "op": "DRAW", "count": 1 } ] },
+        { "id": "on_attack", "raidOnly": true, "when": { "event": "ON_ATTACK" }, "steps": [
+          { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "all": true }, "do": [ { "act": "BP", "amount": 1000 } ] }
+        ] }
+      ],
+      "trigger": { "kind": "GET", "steps": [ { "op": "ADD_THIS_TO_HAND" } ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-091", "name": "ダイワスカーレット", "type": "CHARACTER", "color": "GREEN",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "condition": { "type": "USED_JUST_BEFORE_THIS", "name": "ウオッカ" },
+          "steps": [ { "op": "DRAW", "count": 1 } ] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [ { "op": "DRAW", "count": 1 } ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-092", "name": "ダイワスカーレット", "type": "CHARACTER", "color": "GREEN",
+      "req": 3, "ap": 2, "bp": 4000, "gen": 1,
+      "raid": { "onto": "ダイワスカーレット" },
+      "abilities": [
+        { "id": "cost", "when": { "event": "CONTINUOUS", "zone": "HAND" },
+          "condition": { "type": "LAST_USED_FROM_HAND", "name": "ウオッカ" },
+          "statics": [ { "kind": "AP_COST", "amount": -1, "amountIfThatRaided": -2 } ] },
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [
+          { "op": "DRAW", "count": 2 },
+          { "op": "DISCARD", "count": 1 },
+          { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1 },
+            "do": [ { "act": "GRANT", "static": { "kind": "UNBLOCKABLE_BY", "filter": { "bpMin": 4000 } } } ] }
+        ] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [ { "op": "TRIGGER_RAID" } ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-098", "name": "努力は裏切らない！", "type": "EVENT", "color": "GREEN",
+      "req": 3, "ap": 2,
+      "useCondition": { "type": "OWN_FIELD_HAS_NAME", "name": "ダイワスカーレット" },
+      "abilities": [
+        { "id": "cost", "when": { "event": "CONTINUOUS", "zone": "HAND" },
+          "condition": { "type": "LAST_USED_FROM_HAND", "name": "ウオッカ" },
+          "statics": [ { "kind": "AP_COST", "amount": -1, "amountIfThatRaided": -2 } ] },
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [
+          { "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "bpMax": 5000 } }, "do": [ { "act": "KO" } ] }
+        ] }
+      ],
+      "trigger": { "kind": "SPECIAL", "steps": [
+        { "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1 }, "do": [ { "act": "KO" } ] }
+      ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-099", "name": "駿川 たづな", "type": "EVENT", "color": "GREEN",
+      "req": 3, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [ { "op": "ACTIVATE_AP", "min": 0, "max": 2 } ] }
+      ],
+      "trigger": { "kind": "FINAL", "steps": [
+        { "op": "DECK_TOP_TO_LIFE", "count": 1, "if": { "cond": { "type": "OWN_LIFE_AT_MOST", "count": 0 } } }
+      ] }
+    },
+    {
+      "no": "UA59BT/UPD-1-100", "name": "ロード・オブ・ウオッカ", "type": "EVENT", "color": "GREEN",
+      "req": 3, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [
+          { "op": "GRANT_PLAYER", "on": "OWN_CHARACTER_RAIDS", "steps": [
+            { "op": "DRAW", "count": 1 },
+            { "op": "ACT_ON", "target": { "eventCard": true }, "do": [ { "act": "BP", "amount": 1000 } ] }
+          ] },
+          { "op": "DRAW", "count": 1, "if": { "cond": { "type": "OWN_FIELD_HAS_NAME", "name": "ウオッカ" } } }
+        ] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [ { "op": "DRAW", "count": 1 } ] }
+    }
+  ]
+}

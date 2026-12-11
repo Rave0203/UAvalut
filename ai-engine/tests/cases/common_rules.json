@@ -1,0 +1,151 @@
+{
+  "cases": [
+    {
+      "id": "A1-move-into-full-line",
+      "title": "満杯のラインへ効果で移すときは、移動先のカードを1枚リムーブエリアに置いてから移す",
+      "source": ["effects-spec A1", "公式Q&A Q2514, Q2511"],
+      "setup": {
+        "active": 0, "phase": "MAIN",
+        "players": [
+          {
+            "hand": [ { "card": "UA59BT/UPD-1-013", "as": "tama013" } ],
+            "front": [
+              { "card": "UA59BT/UPD-1-002", "as": "f1" }, { "card": "UA59BT/UPD-1-002", "as": "f2" },
+              { "card": "UA59BT/UPD-1-002", "as": "f3" }, { "card": "UA59BT/UPD-1-002", "as": "f4" }
+            ],
+            "energy": [
+              { "card": "UA59BT/UPD-1-010", "as": "e1" }, { "card": "UA59BT/UPD-1-015", "as": "e2" }
+            ],
+            "ap": { "total": 3, "active": 3 }
+          },
+          {}
+        ]
+      },
+      "actions": [
+        { "player": 0, "do": "Play", "card": "tama013", "line": "ENERGY" },
+        { "player": 0, "do": "Select", "card": "e2" },
+        { "player": 0, "do": "DoneSelecting" },
+        { "player": 0, "do": "Remove", "card": "f1" }
+      ],
+      "expect": [
+        { "check": "zone", "card": "e2", "eq": "FRONT" },
+        { "check": "zone", "card": "f1", "eq": "REMOVED" },
+        { "check": "count", "player": 0, "zone": "FRONT", "eq": 4 }
+      ]
+    },
+    {
+      "id": "Q22-play-into-full-line",
+      "title": "4枚あるラインにも、1枚をリムーブエリアに置けば登場できる",
+      "source": ["公式Q&A Q22, Q24"],
+      "setup": {
+        "active": 0, "phase": "MAIN",
+        "players": [
+          {
+            "hand": [ { "card": "UA59BT/UPD-1-002", "as": "new" } ],
+            "energy": [
+              { "card": "UA59BT/UPD-1-002", "as": "e1" }, { "card": "UA59BT/UPD-1-002", "as": "e2" },
+              { "card": "UA59BT/UPD-1-002", "as": "e3" }, { "card": "UA59BT/UPD-1-002", "as": "e4" }
+            ],
+            "ap": { "total": 3, "active": 3 }
+          },
+          {}
+        ]
+      },
+      "actions": [
+        { "player": 0, "do": "Play", "card": "new", "line": "ENERGY" },
+        { "player": 0, "do": "Remove", "card": "e1" }
+      ],
+      "expect": [
+        { "check": "zone", "card": "new", "eq": "ENERGY" },
+        { "check": "zone", "card": "e1", "eq": "REMOVED" },
+        { "check": "state", "card": "new", "eq": "REST" },
+        { "check": "apActive", "player": 0, "eq": 2 }
+      ]
+    },
+    {
+      "id": "Q51-raid-card-played-without-raid",
+      "title": "【レイド】を持つカードをレイドせずに出すと、枠の中の【登場時】は働かない",
+      "source": ["公式Q&A Q51"],
+      "setup": {
+        "active": 1, "phase": "MAIN",
+        "players": [
+          {},
+          {
+            "hand": [ { "card": "UA59BT/UPD-1-071", "as": "vodka071" } ],
+            "energy": [ { "card": "UA59BT/UPD-1-091" }, { "card": "UA59BT/UPD-1-088" } ],
+            "deck": [ { "card": "UA59BT/UPD-1-088" }, { "card": "UA59BT/UPD-1-089" } ],
+            "ap": { "total": 3, "active": 3 }
+          }
+        ]
+      },
+      "actions": [
+        { "player": 1, "do": "Play", "card": "vodka071", "line": "ENERGY" }
+      ],
+      "expect": [
+        { "check": "decision", "player": 1, "eq": "Main" },
+        { "check": "count", "player": 1, "zone": "HAND", "eq": 0 }
+      ]
+    },
+    {
+      "id": "Q57-raid-trigger-pays-no-ap",
+      "title": "ライフから出た【レイド】トリガーでレイドしてもAPは払わない。必要エナジーは要る",
+      "source": ["公式Q&A Q56, Q57"],
+      "setup": {
+        "active": 1, "phase": "ATTACK",
+        "players": [
+          {
+            "front": [ { "card": "UA59BT/UPD-1-002", "as": "ogu" } ],
+            "energy": [ { "card": "UA59BT/UPD-1-010" }, { "card": "UA59BT/UPD-1-013" } ],
+            "life": [ { "card": "UA59BT/UPD-1-006", "as": "raidcard" } ],
+            "lifeFill": 2,
+            "ap": { "total": 3, "active": 0 }
+          },
+          {
+            "front": [ { "card": "UA59BT/UPD-1-088", "as": "attacker", "state": "ACTIVE" } ]
+          }
+        ]
+      },
+      "actions": [
+        { "player": 1, "do": "Attack", "card": "attacker" },
+        { "player": 0, "do": "NoBlock" },
+        { "player": 1, "do": "PickLife", "card": "raidcard" },
+        { "player": 0, "do": "UseTrigger", "card": "raidcard", "mode": "RAID" },
+        { "player": 0, "do": "Select", "card": "ogu" }
+      ],
+      "expect": [
+        { "check": "zone", "card": "raidcard", "eq": "FRONT" },
+        { "check": "raided", "card": "raidcard", "eq": true },
+        { "check": "state", "card": "raidcard", "eq": "ACTIVE" },
+        { "check": "apActive", "player": 0, "eq": 1 }
+      ]
+    },
+    {
+      "id": "Q36-two-finals",
+      "title": "ライフ2枚で2ダメージ、2枚とも【ファイナル】なら1枚だけ働いてライフ1枚で残る",
+      "source": ["公式Q&A Q12, Q36"],
+      "setup": {
+        "active": 1, "phase": "ATTACK",
+        "players": [
+          {
+            "life": [ { "card": "UA59BT/UPD-1-029", "as": "fin1" }, { "card": "UA59BT/UPD-1-029", "as": "fin2" } ],
+            "deck": [ { "card": "UA59BT/UPD-1-002", "as": "top" } ]
+          },
+          {
+            "front": [ { "card": "UA59BT/UPD-1-088", "as": "attacker", "state": "ACTIVE", "grant": [ { "kind": "KEYWORD", "keyword": "DAMAGE", "value": 2 } ] } ]
+          }
+        ]
+      },
+      "actions": [
+        { "player": 1, "do": "Attack", "card": "attacker" },
+        { "player": 0, "do": "NoBlock" },
+        { "player": 0, "do": "UseTrigger", "card": "fin1" },
+        { "player": 0, "do": "UseTrigger", "card": "fin2" }
+      ],
+      "expect": [
+        { "check": "count", "player": 0, "zone": "LIFE", "eq": 1 },
+        { "check": "zone", "card": "top", "eq": "LIFE" },
+        { "check": "gameOver", "eq": false }
+      ]
+    }
+  ]
+}

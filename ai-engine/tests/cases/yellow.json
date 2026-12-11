@@ -1,0 +1,155 @@
+{
+  "cases": [
+    {
+      "id": "004-energy-active-only",
+      "title": "004 はエナジーLでアクティブの間だけ黄2、レストなら黄1",
+      "source": ["effects-spec 004, A13"],
+      "setup": {
+        "active": 0, "phase": "MAIN",
+        "players": [
+          { "energy": [ { "card": "UA59BT/UPD-1-004", "as": "ogu004", "state": "ACTIVE" } ] },
+          {}
+        ]
+      },
+      "actions": [],
+      "expect": [
+        { "check": "energy", "player": 0, "color": "YELLOW", "eq": 2 },
+        { "check": "afterRest", "card": "ogu004", "then": { "check": "energy", "player": 0, "color": "YELLOW", "eq": 1 } }
+      ]
+    },
+    {
+      "id": "011-stacks-per-move",
+      "title": "011 は移動するたびにBP+1000が重なる",
+      "source": ["effects-spec 011"],
+      "setup": {
+        "active": 0, "phase": "MAIN",
+        "players": [
+          {
+            "hand": [ { "card": "UA59BT/UPD-1-013", "as": "tama013a" }, { "card": "UA59BT/UPD-1-013", "as": "tama013b" } ],
+            "energy": [ { "card": "UA59BT/UPD-1-011", "as": "tama011" }, { "card": "UA59BT/UPD-1-010" } ],
+            "ap": { "total": 3, "active": 3 }
+          },
+          {}
+        ]
+      },
+      "actions": [
+        { "player": 0, "do": "Play", "card": "tama013a", "line": "ENERGY" },
+        { "player": 0, "do": "Select", "card": "tama011" },
+        { "player": 0, "do": "DoneSelecting" },
+        { "player": 0, "do": "Play", "card": "tama013b", "line": "ENERGY" },
+        { "player": 0, "do": "Select", "card": "tama011" },
+        { "player": 0, "do": "DoneSelecting" }
+      ],
+      "expect": [
+        { "check": "zone", "card": "tama011", "eq": "ENERGY" },
+        { "check": "bp", "card": "tama011", "eq": 3000 }
+      ]
+    },
+    {
+      "id": "014-rest-only-if-few-rested",
+      "title": "014 がフロントLへ移った時、相手のレストのキャラが2枚以上なら何も起きない",
+      "source": ["effects-spec 014"],
+      "setup": {
+        "active": 0, "phase": "MOVE",
+        "players": [
+          { "energy": [ { "card": "UA59BT/UPD-1-014", "as": "tama014", "raidedOn": "UA59BT/UPD-1-011" } ] },
+          {
+            "front": [
+              { "card": "UA59BT/UPD-1-088", "state": "REST" },
+              { "card": "UA59BT/UPD-1-088", "state": "REST" },
+              { "card": "UA59BT/UPD-1-089", "as": "target", "state": "ACTIVE" }
+            ]
+          }
+        ]
+      },
+      "actions": [
+        { "player": 0, "do": "ToggleMove", "card": "tama014" },
+        { "player": 0, "do": "ConfirmMoves" }
+      ],
+      "expect": [
+        { "check": "zone", "card": "tama014", "eq": "FRONT" },
+        { "check": "state", "card": "target", "eq": "ACTIVE" },
+        { "check": "phase", "eq": "MAIN" },
+        { "check": "decision", "player": 0, "eq": "Main" }
+      ]
+    },
+    {
+      "id": "006-once-per-name",
+      "title": "006 が2枚あっても、アタックフェイズ終了時の移動は1回だけ",
+      "source": ["effects-spec 006", "公式Q&A Q2512, Q770"],
+      "setup": {
+        "active": 0, "phase": "ATTACK",
+        "players": [
+          {
+            "front": [
+              { "card": "UA59BT/UPD-1-006", "as": "ogu_a", "raidedOn": "UA59BT/UPD-1-002" },
+              { "card": "UA59BT/UPD-1-006", "as": "ogu_b", "raidedOn": "UA59BT/UPD-1-002" }
+            ],
+            "energy": [ { "card": "UA59BT/UPD-1-023", "as": "yaeno" } ]
+          },
+          {}
+        ]
+      },
+      "actions": [
+        { "player": 0, "do": "EndAttack" },
+        { "player": 0, "do": "Select", "card": "yaeno" },
+        { "player": 0, "do": "DoneSelecting" }
+      ],
+      "expect": [
+        { "check": "zone", "card": "yaeno", "eq": "FRONT" },
+        { "check": "bp", "card": "yaeno", "eq": 4000 },
+        { "check": "resolvedCount", "player": 0, "ability": "attack_end_move", "eq": 1 }
+      ]
+    },
+    {
+      "id": "010-untargetable-only-by-character-effects",
+      "title": "010 がフロントLにいると、BP3000以下の味方は相手のキャラの効果では選ばれないが、イベントでは選ばれる",
+      "source": ["effects-spec 010", "公式Q&A Q2513"],
+      "setup": {
+        "active": 1, "phase": "MAIN",
+        "players": [
+          {
+            "front": [ { "card": "UA59BT/UPD-1-010", "as": "creek" }, { "card": "UA59BT/UPD-1-002", "as": "small" } ]
+          },
+          {
+            "hand": [ { "card": "UA59BT/UPD-1-098", "as": "event098" } ],
+            "front": [ { "card": "UA59BT/UPD-1-088" } ],
+            "energy": [ { "card": "UA59BT/UPD-1-091" }, { "card": "UA59BT/UPD-1-088" } ],
+            "ap": { "total": 3, "active": 3 }
+          }
+        ]
+      },
+      "actions": [
+        { "player": 1, "do": "UseEvent", "card": "event098" }
+      ],
+      "expect": [
+        { "check": "canSelect", "player": 1, "card": "small", "eq": true }
+      ]
+    },
+    {
+      "id": "031-ko-instead-with-oguri",
+      "title": "031 は自分の場にオグリキャップがいれば、レストの代わりに退場を選べる",
+      "source": ["effects-spec 031"],
+      "setup": {
+        "active": 0, "phase": "MAIN",
+        "players": [
+          {
+            "hand": [ { "card": "UA59BT/UPD-1-031", "as": "kakeyo" } ],
+            "energy": [ { "card": "UA59BT/UPD-1-002" }, { "card": "UA59BT/UPD-1-010" }, { "card": "UA59BT/UPD-1-015" } ],
+            "ap": { "total": 3, "active": 3 }
+          },
+          { "front": [ { "card": "UA59BT/UPD-1-091", "as": "target" } ] }
+        ]
+      },
+      "actions": [
+        { "player": 0, "do": "UseEvent", "card": "kakeyo" },
+        { "player": 0, "do": "Select", "card": "target" },
+        { "player": 0, "do": "DoneSelecting" },
+        { "player": 0, "do": "ChooseOption", "index": 1 }
+      ],
+      "expect": [
+        { "check": "zone", "card": "target", "eq": "TRASH" }
+      ]
+    }
+  ]
+}
