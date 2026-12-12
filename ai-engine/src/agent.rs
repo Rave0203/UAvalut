@@ -393,7 +393,17 @@ impl RuleAgent {
             // 同じ点数なら、動かす枚数の少ないほうを選ぶ。
             v -= 1;
         }
-        if front_n > LINE_MAX || energy_n > LINE_MAX || energy < before.min(energy_goal(s, me) as i32) {
+        let goal = energy_goal(s, me) as i32;
+        // エナジーLが埋まっていて目標に届かないときは、発生エナジー2のカードを手札から入れ替えで置けるなら、1つ下がる動かし方も試す
+        // （撫子の 0撫子 を前に出して 3暦 をエナジーLに置く、など。良し悪しはこのあとの先読みで比べる）。
+        let swap_up = pl.energy.len() >= LINE_MAX
+            && before < goal
+            && energy == before - 1
+            && pl.hand.iter().any(|&h| {
+                let d = s.cards[h as usize].def;
+                d.card_type != CardType::Event && d.color == color && d.gen.unwrap_or(0) >= 2 && d.req as i32 <= energy
+            });
+        if front_n > LINE_MAX || energy_n > LINE_MAX || (energy < before.min(goal) && !swap_up) {
             return None;
         }
         Some(v)
