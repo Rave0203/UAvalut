@@ -101,6 +101,20 @@ pub fn energy_plan(deck: Option<&str>) -> EnergyPlan {
     PLANS.iter().find(|(n, _)| *n == deck).map_or(default, |(_, p)| *p)
 }
 
+/// APカードをアクティブにするイベント（卍解、レディとして当然の嗜み など）の先読みを、このデッキで使うか。
+/// 実験用に、環境変数 `UA_RAMP_OFF`（デッキ名をカンマ区切り）で止められる。
+fn ramp_on(s: &State, me: u8) -> bool {
+    static OFF: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    let off = OFF.get_or_init(|| std::env::var("UA_RAMP_OFF").map(|v| v.split(',').map(String::from).collect()).unwrap_or_default());
+    s.players[me as usize].deck_key.is_none_or(|k| !off.iter().any(|o| o == k))
+}
+
+/// 手 `a` が、APカードをアクティブにするイベントを使う手か。
+fn is_ap_ramp(s: &State, a: &Action) -> bool {
+    let Action::UseEvent { card } = a else { return false };
+    s.cards[*card as usize].def.abilities.iter().any(|ab| ab.steps.iter().any(|st| matches!(st, Step::ActivateAp { .. })))
+}
+
 /// `me` が今目指すエナジーの数。
 fn energy_goal(s: &State, me: u8) -> u32 {
     let pl = &s.players[me as usize];
@@ -843,9 +857,10 @@ impl RuleAgent {
             let at_main = matches!(child.decision, Decision::Main { player } if player == me) && !child.is_over();
             let total = if !at_main {
                 v
-            } else if depth > 0 && i < SEARCH_WIDTH {
+            } else if depth > 0 && (i < SEARCH_WIDTH || (is_ap_ramp(st, &a) && ramp_on(st, me))) {
+                // APカードをアクティブにするイベントは、使ったその場では点が下がるので、順位に関係なく続きを読む。
                 Self::search_from(&child, me, depth - 1).0
-            } else if depth == 0 && i == 0 {
+            } else if depth == 0 && (i == 0 || (is_ap_ramp(st, &a) && ramp_on(st, me))) {
                 Self::greedy_main(child, me)
             } else {
                 // 読まない手は、その1手の点数で比べる。
@@ -860,14 +875,28 @@ impl RuleAgent {
     }
 
     /// 1手ずつ、一番点の上がる手を選んでメインフェイズを終えるまで進めたときの点数。
-    fn greedy_main(mut st: State, me: u8) -> f32 {
+    fn greedy_main(st: State, me: u8) -> f32 {
+        Self::greedy_main_inner(st, me, true)
+    }
+
+    /// `ramp` が true なら、APカードをアクティブにするイベントは、使ったあとの続き（ここから先の `greedy`）の点数で比べる。
+    fn greedy_main_inner(mut st: State, me: u8, ramp: bool) -> f32 {
         for _ in 0..20 {
             let stop = Self::value(&st, me);
             let best = st
                 .legal_actions()
                 .into_iter()
                 .filter(|a| *a != Action::EndMain)
-                .filter_map(|a| Self::try_main(&st, me, &a))
+                .filter_map(|a| {
+                    let (c, v) = Self::try_main(&st, me, &a)?;
+                    let at_main = matches!(c.decision, Decision::Main { player } if player == me) && !c.is_over();
+                    if ramp && at_main && is_ap_ramp(&st, &a) && ramp_on(&st, me) {
+                        let follow = Self::greedy_main_inner(c.clone(), me, false);
+                        Some((c, follow))
+                    } else {
+                        Some((c, v))
+                    }
+                })
                 .max_by(|a, b| a.1.total_cmp(&b.1));
             match best {
                 Some((c, v)) if v > stop + 0.01 => {
