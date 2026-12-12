@@ -110,6 +110,16 @@ impl State {
     /// 「1枚選び」のように必ず選ぶ対象があるなら、選べる候補がそろっているか（Q877）。
     fn targets_ready(&self, player: u8, source: CardId, by_char: bool, steps: &[Step]) -> bool {
         for step in steps {
+            // 場外のカードを最初に選ぶ効果は、選べるカードが足りないと使えない
+            // （何も起きない起動を何度でも選べてしまうのを防ぐ）。
+            if let Step::TrashToRemoved { min, filter, .. } = step {
+                if *min > 0 {
+                    let trash = &self.players[player as usize].trash;
+                    let n = trash.iter().filter(|&&c| filter.as_ref().is_none_or(|f| self.matches(c, f))).count();
+                    return n >= *min as usize;
+                }
+                continue;
+            }
             if let Step::ActOn { target, .. } = step {
                 if target.this || target.event_card || target.all || target.from_step.is_some() || target.min.unwrap_or(1) == 0 {
                     continue;

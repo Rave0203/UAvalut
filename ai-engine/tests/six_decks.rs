@@ -799,6 +799,18 @@ fn goshujin_blocks_ap_activation_and_returns_from_trash() {
 }
 
 #[test]
+fn goshujin_cannot_be_activated_without_black_hanekawa_in_trash() {
+    // 場外に〈ブラック羽川〉が無いときは起動できない（何も起きない起動を繰り返して試合が終わらなかった）。
+    let mut t = T::new();
+    t.add(HANE055, 0, Area::Front);
+    let g = t.add(GOSHUJIN, 0, Area::Trash);
+    t.start(Phase::Main);
+    assert!(!t.legal(&Action::Activate { card: g, ability: 0 }));
+    t.add(BH060, 0, Area::Trash);
+    assert!(t.legal(&Action::Activate { card: g, ability: 0 }));
+}
+
+#[test]
 fn nadeko_leaving_brings_a_small_nadeko_back() {
     let mut t = T::new();
     let (nad, _) = t.raided(NAD005, NAD012, 0, Area::Front);
