@@ -1,8 +1,8 @@
 //! 手を選ぶ部品（エージェント）。
 //!
 //! - `RandomAgent`: 選べる行動からランダムに1つ選ぶ
-//! - `RuleAgent`: 決まった考え方（ルール）で選ぶNPC（rule-v5）。考え方は docs/npc.md
-//! - `LegacyAgent`: 前の版のNPC（rule-v2〜rule-v4）。新しいNPCの強さを比べるために残している
+//! - `RuleAgent`: 決まった考え方（ルール）で選ぶNPC（rule-v6）。考え方は docs/npc.md
+//! - `LegacyAgent`: 前の版のNPC（rule-v2〜rule-v5）。新しいNPCの強さを比べるために残している
 //!
 //! どちらも `choose(state, legal)` で、`legal`（選べる行動の一覧）から1つ返す。
 
@@ -19,8 +19,8 @@ thread_local! {
     static LOOKAHEAD: Cell<u32> = const { Cell::new(0) };
 }
 
-/// 今のNPCの版（rule-v5）。
-const CURRENT: u8 = 5;
+/// 今のNPCの版（rule-v6）。
+const CURRENT: u8 = 6;
 
 fn level() -> u8 {
     LEVEL.with(|l| l.get())
@@ -141,7 +141,7 @@ fn shuffle_deck(st: &mut State, me: u8, rng: &mut Rng) {
     st.players[me as usize].deck = new;
 }
 
-/// 前の版のNPC。`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3、`LegacyAgent(4)` は rule-v4（メインフェイズの先読みが1手）。
+/// 前の版のNPC。`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3、`LegacyAgent(4)` は rule-v4（メインフェイズの先読みが1手）、`LegacyAgent(5)` は rule-v5（【起動メイン】を特別扱いしない）。
 pub struct LegacyAgent(pub u8);
 
 impl Agent for LegacyAgent {
@@ -912,15 +912,30 @@ impl RuleAgent {
             .filter_map(|a| Self::try_main(st, me, &a).map(|(c, v)| (v, c, a)))
             .collect();
         kids.sort_by(|a, b| b.0.total_cmp(&a.0));
+        if level() >= 6 {
+            // 同じことになる手（同じカードを、同じ種類の別のキャラにレイドするなど）は1つだけ読む。
+            let mut seen = Vec::new();
+            kids.retain(|(_, _, a)| {
+                let k = same_move_key(st, a);
+                if k.is_some() && seen.contains(&k) {
+                    return false;
+                }
+                seen.push(k);
+                true
+            });
+        }
         let mut best = (stop, None);
         for (i, (v, child, a)) in kids.into_iter().enumerate() {
+            // 相手のキャラのBPを下げただけの手（4レイドブラック羽川の【起動メイン】や【登場時】など）は、その場では
+            // 点が変わらなくても、続く除去を軽くすることがある。順位に関係なく続きを読む。
+            let setup = level() >= 6 && weakens_opp(st, &child, me);
             let at_main = matches!(child.decision, Decision::Main { player } if player == me) && !child.is_over();
             let total = if !at_main {
                 v
-            } else if depth > 0 && (i < SEARCH_WIDTH || (is_ap_ramp(st, &a) && ramp_on(st, me))) {
+            } else if depth > 0 && (i < SEARCH_WIDTH || setup || (is_ap_ramp(st, &a) && ramp_on(st, me))) {
                 // APカードをアクティブにするイベントは、使ったその場では点が下がるので、順位に関係なく続きを読む。
                 Self::search_from(&child, me, depth - 1).0
-            } else if depth == 0 && (i == 0 || (is_ap_ramp(st, &a) && ramp_on(st, me))) {
+            } else if depth == 0 && (i == 0 || setup || (is_ap_ramp(st, &a) && ramp_on(st, me))) {
                 Self::greedy_main(child, me)
             } else {
                 // 読まない手は、その1手の点数で比べる。
@@ -1268,4 +1283,34 @@ impl RuleAgent {
             SelectFor::RaidTarget { .. } => take(rest.first().copied()),
         }
     }
+}
+
+/// 結果が同じになる手をまとめるための鍵（rule-v6）。まとめない手は None。
+///
+/// レイドは「出すカードの種類」と「重ねる先のキャラの種類・場所・状態」が同じなら同じ手とみなす。
+/// 手札から出す・使う手は、カードの種類と出す場所が同じなら同じ手とみなす。
+fn same_move_key(st: &State, a: &Action) -> Option<(u8, String, String, u32)> {
+    let no = |c: CardId| st.cards[c as usize].def.no.clone();
+    match *a {
+        Action::Raid { card, onto } => {
+            let o = &st.cards[onto as usize];
+            if !o.under.is_empty() || o.bp_mod != 0 || !o.grants.is_empty() || o.frozen || o.move_lock.is_some() {
+                return None;
+            }
+            Some((0, no(card), no(onto), o.area as u32 * 2 + o.rested as u32))
+        }
+        Action::Play { card, line } => Some((1, no(card), String::new(), line as u32)),
+        Action::UseEvent { card } => Some((2, no(card), String::new(), 0)),
+        _ => None,
+    }
+}
+
+/// `before` から `after` で、相手のフロントLに残っているキャラのBPが下がったか（rule-v6）。
+fn weakens_opp(before: &State, after: &State, me: u8) -> bool {
+    let opp = 1 - me as usize;
+    let down = |st: &State| -> i32 {
+        st.players[opp].front.iter().map(|&c| st.cards[c as usize].bp_mod.min(0)).sum()
+    };
+    let alive = |st: &State| st.players[opp].front.len();
+    alive(after) == alive(before) && down(after) < down(before)
 }

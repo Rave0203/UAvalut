@@ -952,3 +952,43 @@ fn cards_put_under_the_deck_are_known_to_their_owner() {
     assert!(top7.iter().all(|&c| t.s.cards[c as usize].known_in_deck), "山札の下に置いた7枚は知っている");
     assert!(under.iter().all(|&c| !t.s.cards[c as usize].known_in_deck), "見ていないカードは知らない");
 }
+
+// ---------- 効果を使う順番（ブラック羽川） ----------
+
+/// NPCの手でメインフェイズを最後まで進め、選んだ手を返す。
+fn npc_main(t: &mut T) -> Vec<String> {
+    use ua_engine::agent::{Agent, RuleAgent};
+    let mut npc = RuleAgent;
+    let mut log = Vec::new();
+    for _ in 0..80 {
+        if t.s.is_over() || t.s.active != 0 || !matches!(t.s.decision, Decision::Main { .. } | Decision::Select { .. } | Decision::YesNo { .. } | Decision::Choice { .. }) {
+            break;
+        }
+        let legal = t.s.legal_actions();
+        let a = npc.choose(&t.s, &legal);
+        log.push(format!("{a:?}"));
+        if a == Action::EndMain {
+            break;
+        }
+        t.s.step(&a).unwrap();
+    }
+    log
+}
+
+#[test]
+fn npc_activates_black_hanekawa4_before_raiding_black_hanekawa5() {
+    // 相手の4000を5レイドブラック羽川だけで退場させるには手札2枚（2000+1500×2）。
+    // 先に4レイドブラック羽川（MGS-1-060）の【起動メイン】でBP-1000しておけば、手札1枚で足りる。
+    let mut t = T::new();
+    t.add_n(HANE021, 0, Area::Energy, 3);
+    t.raided(BH060, HANE055, 0, Area::Front);
+    t.add(HANE055, 0, Area::Front);
+    t.add(BH061, 0, Area::Hand);
+    let fillers = t.add_n(FILLER, 0, Area::Hand, 3);
+    let target = t.add(KAM046, 1, Area::Front);
+    t.start(Phase::Main);
+    let log = npc_main(&mut t);
+    assert_eq!(t.area(target), Area::Trash, "相手の4000を退場させる: {log:?}");
+    let discarded = fillers.iter().filter(|&&c| t.area(c) == Area::Trash).count();
+    assert_eq!(discarded, 1, "手札は1枚だけ場外に置く: {log:?}");
+}
