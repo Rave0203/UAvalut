@@ -1052,6 +1052,7 @@ impl State {
                     let mut deck = std::mem::take(&mut self.players[player as usize].deck);
                     self.rng.shuffle(&mut deck);
                     self.players[player as usize].deck = deck;
+                    self.forget_deck_order(player);
                 }
             }
             (Decision::ExtraDraw { player }, Action::ExtraDraw { use_it }) => {

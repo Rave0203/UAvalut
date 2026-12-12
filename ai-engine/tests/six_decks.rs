@@ -933,3 +933,22 @@ fn npc_sacrifices_goshintai_to_snipe_with_nadeko8() {
     assert_eq!(t.area(target), Area::Trash, "指定したキャラを退場させる");
     assert_eq!(t.s.players[1].life.len(), life - 1, "【インパクト（1）】で1点");
 }
+
+// ---------- 山札の下に置いたカードを覚える ----------
+
+#[test]
+fn cards_put_under_the_deck_are_known_to_their_owner() {
+    // 0撫子の【登場時】で山札の上7枚を見て、残りを山札の下へ置く。持ち主はその位置を知っている。
+    let mut t = T::new();
+    let under = t.add_n(FILLER, 0, Area::Deck, 3);
+    let top7 = t.add_n(KAM042, 0, Area::Deck, 7);
+    let nad = t.add(NAD012, 0, Area::Hand);
+    assert!(t.s.players[0].deck.iter().all(|&c| !t.s.cards[c as usize].known_in_deck), "最初はどれも知らない");
+    t.start(Phase::Main);
+    t.go(Action::Play { card: nad, line: Line::Front });
+    t.settle();
+    let deck = &t.s.players[0].deck;
+    assert!(deck[..7].iter().all(|c| top7.contains(c)), "見た7枚は山札の下");
+    assert!(top7.iter().all(|&c| t.s.cards[c as usize].known_in_deck), "山札の下に置いた7枚は知っている");
+    assert!(under.iter().all(|&c| !t.s.cards[c as usize].known_in_deck), "見ていないカードは知らない");
+}

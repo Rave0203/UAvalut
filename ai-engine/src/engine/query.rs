@@ -42,6 +42,7 @@ impl State {
         }
         let c = &mut self.cards[id as usize];
         c.area = area;
+        c.known_in_deck = area == Area::Deck;
         if !matches!(area, Area::Front | Area::Energy) {
             c.rested = false;
             c.frozen = false;
@@ -67,6 +68,14 @@ impl State {
         c.area = Area::Under;
         c.face_down = face_down;
         self.cards[top as usize].under.push(card);
+    }
+
+    /// 山札を混ぜたので、山札のカードの位置を持ち主も知らなくなる。
+    pub(crate) fn forget_deck_order(&mut self, player: u8) {
+        for i in 0..self.players[player as usize].deck.len() {
+            let id = self.players[player as usize].deck[i];
+            self.cards[id as usize].known_in_deck = false;
+        }
     }
 
     /// 山札の一番下に置く。

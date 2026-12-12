@@ -68,6 +68,9 @@ pub struct Inst {
     pub move_lock: Option<u8>,
     /// 場を離れる直前に、下に裏向きのカードがあった。
     pub left_with_face_down: bool,
+    /// 山札にあるカードで、持ち主がその位置を知っているか。効果で山札の上や下に置いたカードは知っている。
+    /// 山札を混ぜると忘れる。NPCの先読みは、知っているカードの位置を変えずに残りだけを混ぜ直す。
+    pub known_in_deck: bool,
 }
 
 /// 手札から使ったカードの記録（直前に使ったカードの判定用）。
@@ -481,8 +484,10 @@ impl State {
             by_effect: false,
             move_lock: None,
             left_with_face_down: false,
+            known_in_deck: false,
         });
         self.put(id, area);
+        self.cards[id as usize].known_in_deck = false;
         id
     }
 
@@ -497,6 +502,7 @@ impl State {
             let mut d = std::mem::take(&mut s.players[p].deck);
             s.rng.shuffle(&mut d);
             s.players[p].deck = d;
+            s.forget_deck_order(p as u8);
         }
         s.first = first;
         s.active = first;

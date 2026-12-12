@@ -126,6 +126,21 @@ fn energy_goal(s: &State, me: u8) -> u32 {
     }
 }
 
+/// 先読みのために自分の山札を混ぜ直す。rule-v5 からは、位置を知っているカード（効果で山札の上や下に置いたカード）は動かさない。
+fn shuffle_deck(st: &mut State, me: u8, rng: &mut Rng) {
+    let keep = |st: &State, id: CardId| level() >= 5 && st.cards[id as usize].known_in_deck;
+    let deck = &st.players[me as usize].deck;
+    let mut free: Vec<CardId> = deck.iter().copied().filter(|&id| !keep(st, id)).collect();
+    if free.len() == deck.len() {
+        rng.shuffle(&mut st.players[me as usize].deck);
+        return;
+    }
+    rng.shuffle(&mut free);
+    let mut it = free.into_iter();
+    let new: Vec<CardId> = deck.iter().map(|&id| if keep(st, id) { id } else { it.next().expect("同じ枚数") }).collect();
+    st.players[me as usize].deck = new;
+}
+
 /// 前の版のNPC。`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3、`LegacyAgent(4)` は rule-v4（メインフェイズの先読みが1手）。
 pub struct LegacyAgent(pub u8);
 
@@ -259,7 +274,7 @@ impl RuleAgent {
             for k in 0..SAMPLES {
                 let mut st = s.clone();
                 let mut rng = Rng::new(seed ^ ((k + 1) * 0x9E37_79B9));
-                rng.shuffle(&mut st.players[me as usize].deck);
+                shuffle_deck(&mut st, me, &mut rng);
                 if st.step(&Action::ExtraDraw { use_it }).is_err() {
                     return false;
                 }
@@ -463,7 +478,7 @@ impl RuleAgent {
         let mut best: Option<(f32, Vec<CardId>)> = None;
         for (_, plan) in plans {
             let mut c = s.clone();
-            Rng::new(seed).shuffle(&mut c.players[me as usize].deck);
+            shuffle_deck(&mut c, me, &mut Rng::new(seed));
             let toggles = selected.iter().filter(|x| !plan.contains(x)).chain(plan.iter().filter(|x| !selected.contains(x)));
             if toggles.map(|&card| c.step(&Action::ToggleMove { card })).any(|r| r.is_err()) || c.step(&Action::ConfirmMoves).is_err() {
                 continue;
@@ -664,12 +679,18 @@ impl RuleAgent {
     fn fair_clone(s: &State, me: u8, k: u64) -> State {
         let mut c = s.clone();
         let seed = s.turn as u64 * 2_654_435_761 + s.players[me as usize].hand.iter().map(|&x| x as u64 * 7).sum::<u64>() + k * 97;
-        let pl = &mut c.players[me as usize];
-        let mut hidden: Vec<CardId> = pl.deck.iter().chain(&pl.life).copied().collect();
+        // 効果で山札の上や下に置いたカード（`known_in_deck`）は、位置を知っているのでそのまま残す（rule-v5）。
+        // それ以外の山札とライフのカードを混ぜて、空いた場所に入れ直す。
+        let keep = |c: &State, id: CardId| level() >= 5 && c.cards[id as usize].known_in_deck;
+        let pl = &c.players[me as usize];
+        let mut hidden: Vec<CardId> = pl.life.iter().chain(pl.deck.iter().filter(|&&id| !keep(&c, id))).copied().collect();
         Rng::new(seed).shuffle(&mut hidden);
-        let n_life = pl.life.len();
+        let n_life = c.players[me as usize].life.len();
+        let mut rest = hidden[n_life..].iter().copied();
+        let deck: Vec<CardId> = c.players[me as usize].deck.iter().map(|&id| if keep(&c, id) { id } else { rest.next().expect("同じ枚数") }).collect();
+        let pl = &mut c.players[me as usize];
         pl.life = hidden[..n_life].to_vec();
-        pl.deck = hidden[n_life..].to_vec();
+        pl.deck = deck;
         // カードの置き場所の記録も、入れ替えた先に合わせる。
         for (i, &id) in hidden.iter().enumerate() {
             c.cards[id as usize].area = if i < n_life { Area::Life } else { Area::Deck };
@@ -878,7 +899,7 @@ impl RuleAgent {
     fn search_main(s: &State, me: u8, depth: u32) -> (f32, Option<Action>) {
         let mut st = s.clone();
         let seed = s.turn as u64 * 7_919 + s.players[me as usize].hand.iter().map(|&c| c as u64 * 31).sum::<u64>();
-        Rng::new(seed).shuffle(&mut st.players[me as usize].deck);
+        shuffle_deck(&mut st, me, &mut Rng::new(seed));
         Self::search_from(&st, me, depth)
     }
 
@@ -1060,7 +1081,7 @@ impl RuleAgent {
                 let tried = opts.into_iter().filter_map(|o| {
                     let mut c = s.clone();
                     // 山札の順番は知らないことにするため、混ぜ直してから試す（どの候補も同じ混ぜ方）。
-                    Rng::new(seed).shuffle(&mut c.players[me as usize].deck);
+                    shuffle_deck(&mut c, me, &mut Rng::new(seed));
                     match o {
                         Some(card) => {
                             c.step(&Action::Select { card }).ok()?;
