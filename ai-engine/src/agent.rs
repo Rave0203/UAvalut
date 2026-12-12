@@ -622,10 +622,13 @@ impl RuleAgent {
                 index: match purpose {
                     OptionFor::Instead { .. } => 1,
                     OptionFor::ActivateAp { .. } | OptionFor::Mill { .. } => n - 1,
-                    // 2つまで選べるなら両方、1つなら上の選択肢。
+                    // 2つまで選べるなら両方。1つだけなら、自分のメインフェイズ中は、選んだあとの盤面の点数で比べる
+                    // （ご神体の退場時の「必要エナジー−3」と「【狙い撃ち】」など）。それ以外は上の選択肢。
                     OptionFor::Choose { sets, .. } => {
                         if sets.last().is_some_and(|x| x.len() > 1) {
                             n - 1
+                        } else if level() >= 5 && s.active == me && s.phase == Phase::Main {
+                            Self::best_option(s, me, *n)
                         } else {
                             0
                         }
@@ -701,8 +704,16 @@ impl RuleAgent {
         const SAMPLES: u64 = 4;
         let mut best = (f32::MIN, Action::EndAttack);
         // 点数が同じならBPの高いキャラから（rule-v3 と同じ順）。
-        let mut order: Vec<Action> = legal.iter().filter(|a| matches!(a, Action::Attack { .. })).cloned().collect();
-        order.sort_by_key(|a| if let Action::Attack { card } = a { -s.bp(*card) } else { 0 });
+        // 【狙い撃ち】のアタック（相手のキャラを指定する）も候補に入れる（rule-v5）。
+        let mut order: Vec<Action> = legal
+            .iter()
+            .filter(|a| matches!(a, Action::Attack { .. }) || (level() >= 5 && matches!(a, Action::Snipe { .. })))
+            .cloned()
+            .collect();
+        order.sort_by_key(|a| match a {
+            Action::Attack { card } | Action::Snipe { card, .. } => -s.bp(*card),
+            _ => 0,
+        });
         // 「アタックを終える（2点止め）」も比べてみたが、NPC同士で弱くなったので候補に入れない。
         if order.len() <= 1 {
             return order.pop().unwrap_or(Action::EndAttack);
@@ -732,6 +743,23 @@ impl RuleAgent {
             }
             if sum > best.0 + 0.01 {
                 best = (sum, a);
+            }
+        }
+        best.1
+    }
+
+    /// 選択肢を1つずつ選んでみて、メインフェイズに戻ったときの点数が一番高いもの（同じなら上のもの）。
+    fn best_option(s: &State, me: u8, n: u8) -> u8 {
+        let mut best = (f32::MIN, 0);
+        for i in 0..n {
+            let mut c = s.clone();
+            if c.step(&Action::ChooseOption { index: i }).is_err() {
+                continue;
+            }
+            Self::advance_to_main(&mut c, me);
+            let v = Self::value(&c, me);
+            if v > best.0 + 0.01 {
+                best = (v, i);
             }
         }
         best.1

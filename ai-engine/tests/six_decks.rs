@@ -899,3 +899,37 @@ fn games_know_their_decks_and_energy_plans() {
     let other = ua_engine::agent::energy_plan(Some("purple_hanekawa"));
     assert_eq!((other.early, other.last), (4, 4));
 }
+
+// ---------- NPC: 8レイド撫子とご神体 ----------
+
+#[test]
+fn npc_sacrifices_goshintai_to_snipe_with_nadeko8() {
+    // 8レイド撫子の【起動メイン】でご神体を退場させて【インパクト（1）】を得て、ご神体の退場時で【狙い撃ち】を選び、
+    // 相手のキャラを指定してアタックする。
+    use ua_engine::agent::{Agent, RuleAgent};
+    let mut t = T::new();
+    let gos = t.add(GOSHINTAI, 0, Area::Energy);
+    t.add_n(NAD012, 0, Area::Energy, 3);
+    t.add_n(FILLER, 0, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Life, 4);
+    let (nad, _) = t.raided(NAD005, NAD012, 0, Area::Front);
+    let target = t.add(KAM046, 1, Area::Front);
+    t.start(Phase::Main);
+    let life = t.s.players[1].life.len();
+    let mut npc = RuleAgent;
+    let mut log = Vec::new();
+    for _ in 0..100 {
+        if t.s.is_over() || t.s.active != 0 || matches!(t.s.decision, Decision::Halt) {
+            break;
+        }
+        let legal = t.s.legal_actions();
+        let a = npc.choose(&t.s, &legal);
+        log.push(format!("{a:?}"));
+        t.s.step(&a).unwrap();
+    }
+    assert_eq!(t.area(gos), Area::Trash, "ご神体を退場させる: {log:?}");
+    assert!(log.iter().any(|a| a.starts_with(&format!("Snipe {{ card: {nad}, target: {target}"))), "【狙い撃ち】でアタックする: {log:?}");
+    assert_eq!(t.area(target), Area::Trash, "指定したキャラを退場させる");
+    assert_eq!(t.s.players[1].life.len(), life - 1, "【インパクト（1）】で1点");
+}
