@@ -1,0 +1,15 @@
+[package]
+name = "ua-engine-py"
+version = "0.1.0"
+edition = "2021"
+description = "ユニオンアリーナ AI学習用ルールエンジンを Python から呼ぶ部品"
+publish = false
+
+[lib]
+name = "ua_engine"
+crate-type = ["cdylib"]
+
+[dependencies]
+engine = { package = "ua-engine", path = ".." }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"] }
+serde_json = "1"
