@@ -749,10 +749,12 @@ impl RuleAgent {
     }
 
     /// 選択肢を1つずつ選んでみて、メインフェイズに戻ったときの点数が一番高いもの（同じなら上のもの）。
+    /// 山札の順番は知らないことにするため、自分の山札とライフを混ぜ直してから試す（どの選択肢も同じ混ぜ方）。
     fn best_option(s: &State, me: u8, n: u8) -> u8 {
         let mut best = (f32::MIN, 0);
+        let base = Self::fair_clone(s, me, 0);
         for i in 0..n {
-            let mut c = s.clone();
+            let mut c = base.clone();
             if c.step(&Action::ChooseOption { index: i }).is_err() {
                 continue;
             }
