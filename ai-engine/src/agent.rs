@@ -1172,6 +1172,40 @@ impl RuleAgent {
                         let front = s.cards[c as usize].area == crate::engine::Area::Front;
                         s.bp(c) + if front { 10_000 } else { 0 } + if s.cards[c as usize].rested { 5_000 } else { 0 }
                     }))
+                } else if level() >= 5 && !opp_side && chosen.is_empty() && s.active == me && s.phase == Phase::Main {
+                    // 自分のカードを退場させるなど（解呪の儀式で退場させるフィールドなど）は、自分のメインフェイズなら
+                    // 候補ごとに試し、メインフェイズに戻ったときの点数が一番高いものを選ぶ（rule-v5）。
+                    let mut opts: Vec<Option<CardId>> = rest.iter().copied().map(Some).collect();
+                    if done {
+                        opts.push(None);
+                    }
+                    let base = Self::fair_clone(s, me, 0);
+                    let tried = opts.into_iter().filter_map(|o| {
+                        let mut c = base.clone();
+                        match o {
+                            Some(card) => {
+                                c.step(&Action::Select { card }).ok()?;
+                                if matches!(c.decision, Decision::Select { .. }) {
+                                    c.step(&Action::DoneSelecting).ok()?;
+                                }
+                            }
+                            None => c.step(&Action::DoneSelecting).ok()?,
+                        }
+                        Self::advance_to_main(&mut c, me);
+                        Some((Self::value(&c, me), o))
+                    });
+                    let mut best: Option<(f32, Option<CardId>)> = None;
+                    for (v, o) in tried {
+                        if best.as_ref().is_none_or(|b| v > b.0 + 0.01) {
+                            best = Some((v, o));
+                        }
+                    }
+                    match best {
+                        Some((_, Some(card))) => Some(Action::Select { card }),
+                        Some((_, None)) => Some(Action::DoneSelecting),
+                        None if done => Some(Action::DoneSelecting),
+                        None => take(by(&|c| -s.bp(c))),
+                    }
                 } else if done {
                     // 自分のキャラを動かす・退場させるなどは、選ばなくてよいなら選ばない。
                     Some(Action::DoneSelecting)
