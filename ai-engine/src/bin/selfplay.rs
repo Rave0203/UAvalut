@@ -28,8 +28,9 @@ fn main() {
             "npc" => Box::new(RuleAgent),
             "npc2" => Box::new(LegacyAgent(2)),
             "npc3" => Box::new(LegacyAgent(3)),
+            "npc4" => Box::new(LegacyAgent(4)),
             "random" => Box::new(RandomAgent(Rng::new(seed))),
-            other => panic!("知らない手の選び方: {other}（random、npc、npc2、npc3）"),
+            other => panic!("知らない手の選び方: {other}（random、npc、npc2、npc3、npc4）"),
         }
     };
     let mut log_out = log_path.map(|p| {

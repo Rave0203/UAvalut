@@ -1,8 +1,8 @@
 //! 手を選ぶ部品（エージェント）。
 //!
 //! - `RandomAgent`: 選べる行動からランダムに1つ選ぶ
-//! - `RuleAgent`: 決まった考え方（ルール）で選ぶNPC（rule-v3）。考え方は docs/npc.md
-//! - `LegacyAgent`: 前の版のNPC（rule-v2、rule-v3）。新しいNPCの強さを比べるために残している
+//! - `RuleAgent`: 決まった考え方（ルール）で選ぶNPC（rule-v5）。考え方は docs/npc.md
+//! - `LegacyAgent`: 前の版のNPC（rule-v2〜rule-v4）。新しいNPCの強さを比べるために残している
 //!
 //! どちらも `choose(state, legal)` で、`legal`（選べる行動の一覧）から1つ返す。
 
@@ -19,8 +19,8 @@ thread_local! {
     static LOOKAHEAD: Cell<u32> = const { Cell::new(0) };
 }
 
-/// 今のNPCの版（rule-v4）。
-const CURRENT: u8 = 4;
+/// 今のNPCの版（rule-v5）。
+const CURRENT: u8 = 5;
 
 fn level() -> u8 {
     LEVEL.with(|l| l.get())
@@ -126,7 +126,7 @@ fn energy_goal(s: &State, me: u8) -> u32 {
     }
 }
 
-/// 前の版のNPC。`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3。
+/// 前の版のNPC。`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3、`LegacyAgent(4)` は rule-v4（メインフェイズの先読みが1手）。
 pub struct LegacyAgent(pub u8);
 
 impl Agent for LegacyAgent {
@@ -144,6 +144,9 @@ impl Agent for LegacyAgent {
 
 /// メインフェイズの先読みで、1手目の候補から2手目以降を読む数。
 const SEARCH_WIDTH: usize = 4;
+
+/// メインフェイズの先読みで、1手目のあとに読む手の数（rule-v5。rule-v4 は1）。
+const MAIN_DEPTH: u32 = 3;
 
 impl Agent for RuleAgent {
     fn name(&self) -> String {
@@ -540,7 +543,13 @@ impl RuleAgent {
                 })
             }
             Decision::Main { .. } if !legacy() => {
-                let depth = if LOOKAHEAD.with(|l| l.get()) > 0 { 0 } else { 1 };
+                let depth = if LOOKAHEAD.with(|l| l.get()) > 0 {
+                    0
+                } else if level() >= 5 {
+                    MAIN_DEPTH
+                } else {
+                    1
+                };
                 Some(Self::search_main(s, me, depth).1.unwrap_or(Action::EndMain))
             }
             Decision::Main { .. } => {

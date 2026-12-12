@@ -137,7 +137,7 @@ print("勝ったのは", g.winner)
 | `g.legal_actions()` | 選べる行動（人が読める文字。ログ用） |
 | `g.observe(player)` | 観測（globals、tokens、actions） |
 | `g.step(index)` | `legal_actions()` の index 番目で1手進める |
-| `g.npc_action(level=None)` | ルールで動くNPCが選ぶ番号。level は版（2〜4、省略すると最新の rule-v4）。模倣学習の教材に使う |
+| `g.npc_action(level=None)` | ルールで動くNPCが選ぶ番号。level は版（2〜5、省略すると最新の rule-v5）。模倣学習の教材に使う |
 | `g.copy()` | 盤面を複製する（探索に使う） |
 | `deck_names()`、`card_kinds()` | デッキの名前、カードの種類（番号と名前） |
 | `TOKEN_DIM`、`ACTION_DIM`、`GLOBAL_DIM`、`ACTION_TYPES` | 観測の大きさ |
@@ -148,5 +148,5 @@ print("勝ったのは", g.winner)
 
 # 4. 注意
 
-- `npc_action()` は rule-v4 だと先読みをするので遅い（1試合0.1秒ほど）。教材を大量に作るときは、並列に動かすか、`level=2` を使う。
+- `npc_action()` は rule-v4 以降だと先読みをするので遅い（1試合0.1秒ほど）。教材を大量に作るときは、並列に動かすか、`level=2` を使う。
 - NPC は先読みの中で、相手の手札など見えない情報を使わないようにしている（自分と相手の山札とライフは混ぜ直す）。ただし、相手のトリガーで手札から出すカードは、先読みの中で相手の本当の手札から選ばれる（小さな漏れ。PR 6 のレビューで指摘）。
