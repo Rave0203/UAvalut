@@ -14,7 +14,7 @@ pub const TOKEN_DIM: usize = 16;
 /// 行動の特徴1行の長さ。
 pub const ACTION_DIM: usize = 6;
 /// `globals` の長さ。
-pub const GLOBAL_DIM: usize = 64;
+pub const GLOBAL_DIM: usize = 88;
 
 /// 1人のプレイヤーから見た盤面。
 #[derive(Debug, Clone, PartialEq)]
@@ -36,6 +36,8 @@ pub mod zone {
     pub const REVEALED: f32 = 6.0;
     pub const LOOKING: f32 = 7.0;
     pub const STACK: f32 = 8.0;
+    /// 場のキャラの下に裏向きで置かれたカード。相手のものは種類を -1 にして、枚数だけ分かるようにする（A17）。
+    pub const FACE_DOWN: f32 = 9.0;
 }
 
 /// 行動の種類の番号（actions の列0）。`Action` の並びと同じ。
@@ -65,11 +67,12 @@ pub fn action_type(a: &Action) -> i32 {
         Action::SkipTrigger { .. } => 21,
         Action::Remove { .. } => 22,
         Action::Continue => 23,
+        Action::Snipe { .. } => 24,
     }
 }
 
 /// 行動の種類の数。
-pub const ACTION_TYPES: usize = 24;
+pub const ACTION_TYPES: usize = 25;
 
 /// カードの種類の番号（tokens の列0）。`data/cards.json` の並び順。
 pub fn kind_id(s: &State, c: CardId) -> usize {
@@ -118,6 +121,13 @@ fn select_code(p: &SelectFor) -> usize {
         SelectFor::RaidTarget { .. } => 5,
         SelectFor::HandLimit => 6,
         SelectFor::ActivateDiscard { .. } => 7,
+        SelectFor::LookOrder { .. } => 8,
+        SelectFor::Fetch { .. } => 9,
+        SelectFor::HandToTop { .. } => 10,
+        SelectFor::ToRemoved { .. } => 11,
+        SelectFor::Transfer { .. } => 12,
+        SelectFor::ProtectCost => 13,
+        SelectFor::DiscardRecord { .. } => 14,
     }
 }
 
@@ -147,9 +157,14 @@ pub fn observe(s: &State, player: u8) -> Observation {
         t[8] = def.req as f32;
         t[9] = if in_my_hand { s.ap_cost(c) as f32 } else { def.ap as f32 };
         t[10] = def.gen.unwrap_or(0) as f32;
-        t[11] = (def.card_type == CardType::Event) as u8 as f32;
+        t[11] = match def.card_type {
+            CardType::Event => 1.0,
+            CardType::Field => 2.0,
+            CardType::Character if def.also_event => 3.0,
+            CardType::Character => 0.0,
+        };
         t[12] = def.raid.is_some() as u8 as f32;
-        t[13] = (on_field && !inst.under.is_empty()) as u8 as f32;
+        t[13] = (on_field && s.is_raided(c)) as u8 as f32;
         t[14] = color_code(def.color);
         tokens.push(t);
         ids.push(c);
@@ -167,7 +182,20 @@ pub fn observe(s: &State, player: u8) -> Observation {
         }
         for (i, &c) in p.front.iter().chain(&p.energy).enumerate() {
             for &u in &s.cards[c as usize].under {
-                push(u, zone::UNDER, i, &mut tokens, &mut ids);
+                if !s.cards[u as usize].face_down {
+                    push(u, zone::UNDER, i, &mut tokens, &mut ids);
+                } else if s.cards[u as usize].owner as usize == me {
+                    push(u, zone::FACE_DOWN, i, &mut tokens, &mut ids);
+                } else {
+                    // 相手の裏向きのカードは中身が見えない。枚数だけ分かるように、中身のない行を入れる。
+                    let mut t = [0.0f32; TOKEN_DIM];
+                    t[0] = -1.0;
+                    t[1] = 1.0;
+                    t[2] = zone::FACE_DOWN;
+                    t[3] = i as f32;
+                    tokens.push(t);
+                    ids.push(CardId::MAX);
+                }
             }
         }
         for (i, &c) in p.trash.iter().enumerate() {
@@ -231,7 +259,7 @@ pub fn observe(s: &State, player: u8) -> Observation {
         g[8 + decision_code(&s.decision)] = 1.0; // 8..24
     }
     g[24] = mine as u8 as f32;
-    g[61] = opp_deciding as u8 as f32;
+    g[69] = opp_deciding as u8 as f32;
     for (k, p) in pl.iter().enumerate() {
         let o = 25 + k * 8; // 25..41
         g[o] = p.life.len() as f32;
@@ -260,24 +288,41 @@ pub fn observe(s: &State, player: u8) -> Observation {
             g[46] = *min as f32;
             g[47] = *max as f32;
             g[48] = chosen.len() as f32;
-            g[49 + select_code(purpose)] = 1.0; // 49..57
+            g[49 + select_code(purpose)] = 1.0; // 49..65
         }
         Decision::YesNo { purpose, .. } => {
-            g[57] = match purpose {
+            g[65] = match purpose {
                 YesNoFor::May { .. } => 1.0,
                 YesNoFor::RaidToFront { .. } => 2.0,
+                YesNoFor::PayAp { .. } => 3.0,
+                YesNoFor::ReplaceLeave { .. } => 4.0,
             };
         }
         Decision::Choice { n, purpose, .. } => {
-            g[58] = *n as f32;
-            g[59] = match purpose {
+            g[66] = *n as f32;
+            g[67] = match purpose {
                 OptionFor::Instead { .. } => 1.0,
                 OptionFor::ActivateAp { .. } => 2.0,
                 OptionFor::PlaceLine { .. } => 3.0,
+                OptionFor::Mill { .. } => 4.0,
+                OptionFor::Choose { .. } => 5.0,
+                OptionFor::Declare { .. } => 6.0,
+                OptionFor::RevealPlay { .. } => 7.0,
             };
         }
-        Decision::PickLife { left, .. } => g[60] = *left as f32,
+        Decision::PickLife { left, .. } => g[68] = *left as f32,
         _ => {}
+    }
+    // このターンの記録（どちらにも見える情報）。
+    for (k, idx) in [me, opp].into_iter().enumerate() {
+        let p = &s.players[idx];
+        let o = 70 + k * 6; // 70..82
+        g[o] = p.raids as f32;
+        g[o + 1] = p.trash.iter().filter(|&&c| State::is_event(s.cards[c as usize].def)).count() as f32;
+        g[o + 2] = (!p.paid_ap_colors.is_empty()) as u8 as f32;
+        g[o + 3] = p.used.iter().any(|u| State::is_event(s.cards[u.card as usize].def)) as u8 as f32;
+        g[o + 4] = p.attacked.len() as f32;
+        g[o + 5] = p.energy.iter().filter(|&&c| s.cards[c as usize].def.card_type == CardType::Field).count() as f32;
     }
 
     // ---------- actions ----------
@@ -299,6 +344,10 @@ pub fn observe(s: &State, player: u8) -> Observation {
                 Action::Play { card, line } => {
                     f[1] = tok(card);
                     f[3] = line as i32;
+                }
+                Action::Snipe { card, target } => {
+                    f[1] = tok(card);
+                    f[2] = tok(target);
                 }
                 Action::Raid { card, onto } => {
                     f[1] = tok(card);

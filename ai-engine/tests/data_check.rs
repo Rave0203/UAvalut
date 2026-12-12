@@ -59,6 +59,21 @@ fn trigger_word(kind: TriggerKind) -> &'static str {
     }
 }
 
+/// cards-data.js（公式カードリストの文字の欄）で発生エナジーが抜けていて、カード画像に合わせて直したもの。
+/// 確かめた内容は effects-spec-6decks.md の「データの修正」。
+fn gen_fix(no: &str) -> Option<u32> {
+    const FIXES: &[(&str, u32)] = &[
+        ("UA40BT/REZ-1-073", 1),
+        ("UA40BT/REZ-1-069", 1),
+        ("UA40BT/REZ-1-076", 1),
+        ("UA40BT/REZ-1-077", 1),
+        ("UA40BT/REZ-1-078", 1),
+        ("UA40BT/REZ-1-071", 1),
+        ("UA40BT/REZ-1-094", 2),
+    ];
+    FIXES.iter().find(|f| f.0 == no).map(|f| f.1)
+}
+
 /// 効果の中に、条件付きで発生エナジーを増やすものがあれば、その量。
 fn conditional_gen_bonus(abilities: &[Ability]) -> u8 {
     abilities
@@ -89,6 +104,7 @@ fn cards_match_simulator_data() {
         let expected_type = match card.card_type {
             CardType::Character => "キャラクター",
             CardType::Event => "イベント",
+            CardType::Field => "フィールド",
         };
         assert_eq!(sim_type, expected_type, "{label}: 種類");
         assert_eq!(s["color"].as_str().unwrap(), color_char(card.color), "{label}: 色");
@@ -102,7 +118,7 @@ fn cards_match_simulator_data() {
                 assert_eq!(number_in(s["bp"].as_str().unwrap()), bp, "{label}: BP");
                 // cards-data.js の発生エナジーは、条件付きの+分を含めた数（仕様メモ A13）。
                 let gen = card.gen.unwrap_or_else(|| panic!("{label}: キャラなのに gen がありません"));
-                let listed = number_in(s["gen"].as_str().unwrap());
+                let listed = gen_fix(&card.no).unwrap_or_else(|| number_in(s["gen"].as_str().unwrap()));
                 assert_eq!(
                     listed,
                     (gen + conditional_gen_bonus(&card.abilities)) as u32,
@@ -111,6 +127,12 @@ fn cards_match_simulator_data() {
             }
             CardType::Event => {
                 assert!(card.bp.is_none() && card.gen.is_none(), "{label}: イベントに bp / gen があります");
+            }
+            CardType::Field => {
+                assert!(card.bp.is_none(), "{label}: フィールドに bp があります");
+                let gen = card.gen.unwrap_or_else(|| panic!("{label}: フィールドなのに gen がありません"));
+                let listed = gen_fix(&card.no).unwrap_or_else(|| number_in(s["gen"].as_str().unwrap()));
+                assert_eq!(listed, gen as u32, "{label}: 発生エナジー");
             }
         }
 
@@ -148,6 +170,7 @@ fn abilities_use_steps_or_statics_correctly() {
 }
 
 fn check_step_refs(steps: &[Step], ids: &mut HashSet<String>, label: &str) {
+    let need = |r: &String, ids: &HashSet<String>| assert!(ids.contains(r), "{label}: {r} を参照していますが、前にありません");
     for step in steps {
         let when = match step {
             Step::Draw { when, .. }
@@ -156,21 +179,49 @@ fn check_step_refs(steps: &[Step], ids: &mut HashSet<String>, label: &str) {
             | Step::ActOn { when, .. }
             | Step::ActivateAp { when, .. }
             | Step::DeckTopToLife { when, .. } => when.as_ref(),
+            Step::Group { when, .. } => Some(when),
             _ => None,
         };
         if let Some(step_ref) = when.and_then(|w| w.step.as_ref()) {
-            assert!(ids.contains(step_ref), "{label}: if が参照する {step_ref} が前にありません");
+            need(step_ref, ids);
         }
         match step {
-            Step::LookTop { id: Some(id), .. } => {
-                ids.insert(id.clone());
+            Step::ActOn { target, acts, .. } => {
+                if let Some(r) = &target.from_step {
+                    need(r, ids);
+                }
+                for a in acts {
+                    if let ua_engine::card::Act::Bp { per_step: Some(r), .. } = a {
+                        need(r, ids);
+                    }
+                }
             }
-            Step::May { id, steps } => {
-                check_step_refs(steps, ids, label);
-                ids.insert(id.clone());
+            Step::Fetch { from_step: Some(r), .. } | Step::ReenterWithFaceDown { from_step: r } => need(r, ids),
+            _ => {}
+        }
+        let id = match step {
+            Step::LookTop { id, .. }
+            | Step::ActOn { id, .. }
+            | Step::Mill { id, .. }
+            | Step::Fetch { id, .. }
+            | Step::Discard { id, .. }
+            | Step::HandToDeckTop { id, .. }
+            | Step::TrashToRemoved { id, .. } => id.clone(),
+            Step::May { id, .. } | Step::MayPayAp { id, .. } => Some(id.clone()),
+            _ => None,
+        };
+        match step {
+            Step::May { steps, .. } | Step::MayPayAp { steps, .. } | Step::Group { steps, .. } => check_step_refs(steps, ids, label),
+            Step::Choose { options, .. } => {
+                for o in options {
+                    check_step_refs(&o.steps, &mut ids.clone(), label);
+                }
             }
             Step::GrantPlayer { steps, .. } => check_step_refs(steps, &mut HashSet::new(), label),
             _ => {}
+        }
+        if let Some(id) = id {
+            ids.insert(id);
         }
     }
 }

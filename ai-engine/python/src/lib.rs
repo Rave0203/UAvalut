@@ -21,7 +21,7 @@ struct Game {
 
 #[pymethods]
 impl Game {
-    /// 新しい試合を始める。`deck0`・`deck1` は `deck_names()` の名前（省略すると1つ目と2つ目のデッキ）。
+    /// 新しい試合を始める。`deck0`・`deck1` は `deck_names()` の名前（省略するとウマ娘の緑と黄）。
     /// `first` は先攻のプレイヤー（0 か 1）。`seed` は山札を混ぜる乱数の種。
     #[new]
     #[pyo3(signature = (seed, first = 0, deck0 = None, deck1 = None))]
@@ -32,7 +32,7 @@ impl Game {
         let decks = engine::db::decks();
         let pick = |name: Option<String>, default: usize| -> PyResult<Vec<String>> {
             match name {
-                None => Ok(decks[default].1.clone()),
+                None => Ok(engine::db::deck(engine::db::DEFAULT_PAIR[default])),
                 Some(n) => decks
                     .iter()
                     .find(|d| d.0 == n)
@@ -99,7 +99,7 @@ impl Game {
         self.s.step(a).map_err(PyValueError::new_err)
     }
 
-    /// ルールで動くNPCが選ぶ行動の番号。`level` は版（2、3、4。省略すると最新）。模倣学習の教材に使う。
+    /// ルールで動くNPCが選ぶ行動の番号。`level` は版（2〜5。省略すると最新）。模倣学習の教材に使う。
     #[pyo3(signature = (level = None))]
     fn npc_action(&self, level: Option<u8>) -> PyResult<usize> {
         let legal = self.s.legal_actions();
@@ -107,9 +107,9 @@ impl Game {
             return Err(PyValueError::new_err("選べる行動がありません（試合が終わっています）"));
         }
         let a = match level {
-            None | Some(4) => RuleAgent.choose(&self.s, &legal),
-            Some(l @ 2..=3) => LegacyAgent(l).choose(&self.s, &legal),
-            Some(l) => return Err(PyValueError::new_err(format!("NPCの版は 2〜4: {l}"))),
+            None | Some(5) => RuleAgent.choose(&self.s, &legal),
+            Some(l @ 2..=4) => LegacyAgent(l).choose(&self.s, &legal),
+            Some(l) => return Err(PyValueError::new_err(format!("NPCの版は 2〜5: {l}"))),
         };
         Ok(legal.iter().position(|x| *x == a).unwrap_or(0))
     }

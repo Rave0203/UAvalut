@@ -12,7 +12,7 @@ mod exec;
 mod legal;
 mod query;
 
-use crate::card::{Ability, Act, Card, InsteadIf, Line, Static, Step};
+use crate::card::{Ability, Act, Card, ChoiceOption, Color, Dest, InsteadIf, Line, PlayerEffect, Static, Step};
 use crate::db::CardDb;
 use crate::rng::Rng;
 pub use crate::testcase::Phase;
@@ -60,6 +60,17 @@ pub struct Inst {
     pub bp_mod: i32,
     /// このターン中だけ持っている効果。
     pub grants: Vec<Static>,
+    /// 裏向きで下に置かれている（A17）。
+    pub face_down: bool,
+    /// 自分の効果で登場した。
+    pub by_effect: bool,
+    /// このプレイヤーの次のスタートフェイズまで移動できない（3レイドベアトリス）。
+    pub move_lock: Option<u8>,
+    /// 場を離れる直前に、下に裏向きのカードがあった。
+    pub left_with_face_down: bool,
+    /// 山札にあるカードで、持ち主がその位置を知っているか。効果で山札の上や下に置いたカードは知っている。
+    /// 山札を混ぜると忘れる。NPCの先読みは、知っているカードの位置を変えずに残りだけを混ぜ直す。
+    pub known_in_deck: bool,
 }
 
 /// 手札から使ったカードの記録（直前に使ったカードの判定用）。
@@ -67,6 +78,8 @@ pub struct Inst {
 pub struct Used {
     pub card: CardId,
     pub via_raid: bool,
+    /// 払ったAP。
+    pub ap_paid: u8,
 }
 
 /// プレイヤー1人分。ゾーンはカード番号の並び。山札は最後が一番上。
@@ -90,6 +103,24 @@ pub struct Player {
     pub used: Vec<Used>,
     /// このターン中「自分のキャラがレイドした時」に行う処理（100）。
     pub raid_grants: Vec<&'static [Step]>,
+    /// このターンに、効果でAPを払ったカードの色。
+    pub paid_ap_colors: Vec<Color>,
+    /// このターンに自分のキャラがレイドした回数。
+    pub raids: u8,
+    /// このターンに退場した自分のカードの名前。
+    pub ko_names: Vec<&'static str>,
+    /// このターン中に得ている効果（次に使うカードの軽減など）。
+    pub effects: Vec<PlayerEffect>,
+    /// このターンにアタックしたキャラ。
+    pub attacked: Vec<CardId>,
+    /// このターンのアタックフェイズ開始時にアクティブにするAPカードの枚数。
+    pub ap_at_attack_start: u8,
+    /// このターンのアタックフェイズに入った。
+    pub attack_started: bool,
+    /// このターンに、山札のカードを効果で手札に加えたカード。
+    pub deck_to_hand_by: Vec<&'static Card>,
+    /// data/decks.json のどのデッキか（同じ50枚のデッキがあれば、その名前）。NPCがデッキごとの考え方を選ぶのに使う。
+    pub deck_key: Option<&'static str>,
 }
 
 /// 【レイド】トリガーの使い方。
@@ -127,6 +158,8 @@ pub enum Action {
     UseTrigger { card: CardId, mode: TrigMode },
     SkipTrigger { card: CardId },
     Remove { card: CardId },
+    /// 【狙い撃ち】で相手のフロントLのキャラを指定してアタックする。
+    Snipe { card: CardId, target: CardId },
     /// テスト用にターンの終わりで止めたあと、先へ進める。
     Continue,
 }
@@ -134,14 +167,28 @@ pub enum Action {
 /// 何のためにカードを選んでいるか。
 #[derive(Debug, Clone)]
 pub enum SelectFor {
-    ActOn { ctx: usize, acts: &'static [Act], instead: Option<&'static InsteadIf> },
-    LookPick { ctx: usize, id: Option<&'static str> },
+    ActOn { ctx: usize, acts: &'static [Act], instead: Option<&'static InsteadIf>, id: Option<&'static str> },
+    LookPick { ctx: usize, id: Option<&'static str>, to: Dest, rest: crate::card::RestTo },
+    /// 山札の上に戻すカードの順番（選んだ順に置き、最後に選んだカードが一番上）。
+    LookOrder { ctx: usize },
     Discard,
+    /// 手札や場外から選ぶ（FETCH）。
+    Fetch { ctx: usize, id: Option<&'static str>, to: Dest },
+    /// 手札を山札の上に置く。
+    HandToTop { ctx: usize, id: Option<&'static str> },
+    /// 場外のカードをリムーブエリアに置く。
+    ToRemoved { ctx: usize, id: Option<&'static str> },
+    /// 一番上のカードを移す先（4レイドブラック羽川）。
+    Transfer { card: CardId },
+    /// 相手の効果で〈ナツキ・スバル〉を選ぶために場外に置く手札（A31）。
+    ProtectCost,
     MassMove,
-    PlayFromHand { rested: bool },
+    PlayFromHand { rested: bool, allow_raid: bool },
     RaidTarget { card: CardId },
     HandLimit,
     ActivateDiscard { ctx: usize, steps: &'static [Step] },
+    /// 場外に置いたカードを記録してから続ける（May の中の Discard など）。
+    DiscardRecord { ctx: usize, id: &'static str },
 }
 
 /// 何についての「はい／いいえ」か。
@@ -149,6 +196,10 @@ pub enum SelectFor {
 pub enum YesNoFor {
     May { ctx: usize, id: &'static str, steps: &'static [Step] },
     RaidToFront { card: CardId, onto: CardId },
+    /// APを払ってもよい。
+    PayAp { ctx: usize, id: &'static str, amount: u8, steps: &'static [Step] },
+    /// 場を離れる代わりに、下の裏向きのカードを1枚場外に置くか（グレンラガン）。
+    ReplaceLeave { card: CardId, to: Area },
 }
 
 /// 何についての選択肢か。
@@ -158,15 +209,23 @@ pub enum OptionFor {
     Instead { ctx: usize, targets: Vec<CardId>, acts: &'static [Act], instead: &'static [Act] },
     /// APカードを lo + index 枚アクティブにする。
     ActivateAp { player: u8, lo: u8 },
-    /// 0: フロントL、1: エナジーL。
-    PlaceLine { card: CardId, rested: bool },
+    /// 0: フロントL、1: エナジーL、2以降: raid_onto の順にレイド。
+    PlaceLine { card: CardId, rested: bool, raid_onto: Vec<CardId> },
+    /// 山札から場外に置く枚数（lo + index 枚）。
+    Mill { ctx: usize, id: Option<&'static str>, lo: u8 },
+    /// 選択肢の組み合わせ（上から順）。
+    Choose { ctx: usize, sets: Vec<Vec<u8>>, options: &'static [ChoiceOption] },
+    /// 指定する必要エナジーの数（index そのもの）。
+    Declare { ctx: usize },
+    /// 0: 手札に加える、1: レストでフロントL、2: レストでエナジーL、3以降: レイド。
+    RevealPlay { card: CardId, raid_onto: Vec<CardId> },
 }
 
 /// 満杯のラインからリムーブエリアに置いたあとに続ける処理。
 #[derive(Debug, Clone)]
 pub enum RemoveFor {
     Move { player: u8, cards: Vec<CardId> },
-    Place { card: CardId, line: Line, rested: bool },
+    Place { card: CardId, line: Line, rested: bool, by_effect: bool },
 }
 
 /// いま誰が何を決める番か。
@@ -267,9 +326,21 @@ pub(crate) struct Ctx {
     pub event_card: Option<CardId>,
     /// キャラの効果か（トリガーやイベントではない）。010 の「選ばれない」の判定に使う。
     pub by_char: bool,
-    /// 処理の id ごとの結果（選んだ枚数、実行したか）。
-    pub results: Vec<(&'static str, u8, bool)>,
+    /// 処理の id ごとの結果。
+    pub results: Vec<StepResult>,
     pub mode: TrigMode,
+}
+
+/// 処理1つの結果。
+#[derive(Debug, Clone)]
+pub(crate) struct StepResult {
+    pub id: &'static str,
+    /// 選んだ・置いたカード。
+    pub picked: Vec<CardId>,
+    /// 選ばなかったカード（LOOK_TOP の残り）。
+    pub rest: Vec<CardId>,
+    /// 実行したか。
+    pub done: bool,
 }
 
 /// エンジンが自動で進める処理の単位。後に積んだものから順に処理する。
@@ -279,13 +350,16 @@ pub(crate) enum Task {
     Steps { ctx: usize, steps: &'static [Step], idx: usize },
     ApplyActs { ctx: usize, targets: Vec<CardId>, acts: &'static [Act] },
     MoveCards { player: u8, cards: Vec<CardId> },
-    Place { card: CardId, line: Line, rested: bool },
-    AskLine { card: CardId, rested: bool },
-    RaidStack { card: CardId, onto: CardId },
+    Place { card: CardId, line: Line, rested: bool, by_effect: bool },
+    /// 効果で登場させるラインを選ぶ（raid ならレイドも選べる）。
+    AskLine { card: CardId, rested: bool, raid: bool },
+    RaidStack { card: CardId, onto: CardId, by_effect: bool },
     RaidEvents { card: CardId, onto: CardId },
     TrashFromStack { card: CardId },
     TrashIfRevealed { card: CardId },
     FireEndOfAttack,
+    /// 場外に置いた手札の分だけ、相手のキャラを選んだ代わりの支払い（A31）。
+    ProtectCost { player: u8, n: u8 },
     // ゲームの流れ（ここに来たら、発動した効果を先に処理する）
     Mulligan { player: u8 },
     SetLife,
@@ -294,6 +368,8 @@ pub(crate) enum Task {
     EnterMain,
     EnterAttack,
     AfterAttack { attacker: CardId },
+    /// このキャラのアタック終了時（A24）。
+    AttackEnd { attacker: CardId },
     Battle { attacker: CardId, blocker: Option<CardId> },
     Damage { defender: u8, n: u8 },
     TriggerCheck { player: u8 },
@@ -317,6 +393,7 @@ impl Task {
                 | Task::TrashFromStack { .. }
                 | Task::TrashIfRevealed { .. }
                 | Task::FireEndOfAttack
+                | Task::ProtectCost { .. }
         )
     }
 }
@@ -361,6 +438,8 @@ pub struct State {
     pub(crate) ctxs: Vec<Ctx>,
     /// 「同じ名前で1ターン1回」を使った効果（プレイヤー、カード名、効果の id）。
     pub(crate) once_by_name: Vec<(u8, &'static str, &'static str)>,
+    /// 【ターン1】を使った効果（カード、効果の id）。
+    pub(crate) once_per_card: Vec<(CardId, &'static str)>,
 }
 
 impl State {
@@ -384,6 +463,7 @@ impl State {
             tasks: Vec::new(),
             ctxs: Vec::new(),
             once_by_name: Vec::new(),
+            once_per_card: Vec::new(),
         }
     }
 
@@ -400,8 +480,14 @@ impl State {
             under: Vec::new(),
             bp_mod: 0,
             grants: Vec::new(),
+            face_down: false,
+            by_effect: false,
+            move_lock: None,
+            left_with_face_down: false,
+            known_in_deck: false,
         });
         self.put(id, area);
+        self.cards[id as usize].known_in_deck = false;
         id
     }
 
@@ -409,12 +495,14 @@ impl State {
     pub fn new_game(decks: [&[String]; 2], first: u8, config: Config, seed: u64) -> State {
         let mut s = State::empty(crate::db::card_db(), config, seed);
         for (p, deck) in decks.iter().enumerate() {
+            s.players[p].deck_key = crate::db::deck_key(deck);
             for no in deck.iter() {
                 s.add_card(no, p as u8, Area::Deck);
             }
             let mut d = std::mem::take(&mut s.players[p].deck);
             s.rng.shuffle(&mut d);
             s.players[p].deck = d;
+            s.forget_deck_order(p as u8);
         }
         s.first = first;
         s.active = first;

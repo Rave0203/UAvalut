@@ -1,8 +1,8 @@
 //! 手を選ぶ部品（エージェント）。
 //!
 //! - `RandomAgent`: 選べる行動からランダムに1つ選ぶ
-//! - `RuleAgent`: 決まった考え方（ルール）で選ぶNPC（rule-v3）。考え方は docs/npc.md
-//! - `LegacyAgent`: 前の版のNPC（rule-v2、rule-v3）。新しいNPCの強さを比べるために残している
+//! - `RuleAgent`: 決まった考え方（ルール）で選ぶNPC（rule-v5）。考え方は docs/npc.md
+//! - `LegacyAgent`: 前の版のNPC（rule-v2〜rule-v4）。新しいNPCの強さを比べるために残している
 //!
 //! どちらも `choose(state, legal)` で、`legal`（選べる行動の一覧）から1つ返す。
 
@@ -19,8 +19,8 @@ thread_local! {
     static LOOKAHEAD: Cell<u32> = const { Cell::new(0) };
 }
 
-/// 今のNPCの版（rule-v4）。
-const CURRENT: u8 = 4;
+/// 今のNPCの版（rule-v5）。
+const CURRENT: u8 = 5;
 
 fn level() -> u8 {
     LEVEL.with(|l| l.get())
@@ -61,10 +61,87 @@ impl Agent for RandomAgent {
 #[derive(Default)]
 pub struct RuleAgent;
 
-/// エナジーをこの数までそろえる（2デッキとも必要エナジーの最大は4）。
+/// エナジーの目標を決めていないデッキの目標（ウマ娘の2デッキは必要エナジーの最大が4）。
 const ENERGY_GOAL: u32 = 4;
 
-/// 前の版のNPC。`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3。
+/// デッキごとのエナジーの目標。序盤は `early` までそろえ、自分の `from_turn` 回目のターンから `last` を目指す。
+/// 最終の目標だけを早く目指すと、序盤にキャラを出して打点を作るのが遅れる（ユーザー回答 2026-12-12）。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EnergyPlan {
+    pub early: u32,
+    pub last: u32,
+    pub from_turn: u32,
+}
+
+/// data/decks.json のデッキ名ごとの目標。ここにないデッキは `ENERGY_GOAL` のまま。
+const PLANS: &[(&str, EnergyPlan)] = &[("yellow_nadeko", EnergyPlan { early: 4, last: 6, from_turn: 6 })];
+
+/// 実験用に、環境変数 `UA_ENERGY_PLAN`（例: `yellow_nadeko=4,6,5;purple_hanekawa=4,5,4`）で目標を上書きできる。
+fn plan_overrides() -> &'static Vec<(String, EnergyPlan)> {
+    static O: std::sync::OnceLock<Vec<(String, EnergyPlan)>> = std::sync::OnceLock::new();
+    O.get_or_init(|| {
+        let Ok(text) = std::env::var("UA_ENERGY_PLAN") else { return Vec::new() };
+        text.split(';')
+            .filter_map(|item| {
+                let (name, nums) = item.split_once('=')?;
+                let n: Vec<u32> = nums.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                (n.len() == 3).then(|| (name.trim().to_string(), EnergyPlan { early: n[0], last: n[1], from_turn: n[2] }))
+            })
+            .collect()
+    })
+}
+
+/// そのデッキのエナジーの目標の決め方。
+pub fn energy_plan(deck: Option<&str>) -> EnergyPlan {
+    let default = EnergyPlan { early: ENERGY_GOAL, last: ENERGY_GOAL, from_turn: 0 };
+    let Some(deck) = deck else { return default };
+    if let Some((_, p)) = plan_overrides().iter().find(|(n, _)| n == deck) {
+        return *p;
+    }
+    PLANS.iter().find(|(n, _)| *n == deck).map_or(default, |(_, p)| *p)
+}
+
+/// APカードをアクティブにするイベント（卍解、レディとして当然の嗜み など）の先読みを、このデッキで使うか。
+/// 実験用に、環境変数 `UA_RAMP_OFF`（デッキ名をカンマ区切り）で止められる。
+fn ramp_on(s: &State, me: u8) -> bool {
+    static OFF: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    let off = OFF.get_or_init(|| std::env::var("UA_RAMP_OFF").map(|v| v.split(',').map(String::from).collect()).unwrap_or_default());
+    s.players[me as usize].deck_key.is_none_or(|k| !off.iter().any(|o| o == k))
+}
+
+/// 手 `a` が、APカードをアクティブにするイベントを使う手か。
+fn is_ap_ramp(s: &State, a: &Action) -> bool {
+    let Action::UseEvent { card } = a else { return false };
+    s.cards[*card as usize].def.abilities.iter().any(|ab| ab.steps.iter().any(|st| matches!(st, Step::ActivateAp { .. })))
+}
+
+/// `me` が今目指すエナジーの数。
+fn energy_goal(s: &State, me: u8) -> u32 {
+    let pl = &s.players[me as usize];
+    let plan = energy_plan(pl.deck_key);
+    if pl.turns >= plan.from_turn {
+        plan.last
+    } else {
+        plan.early
+    }
+}
+
+/// 先読みのために自分の山札を混ぜ直す。rule-v5 からは、位置を知っているカード（効果で山札の上や下に置いたカード）は動かさない。
+fn shuffle_deck(st: &mut State, me: u8, rng: &mut Rng) {
+    let keep = |st: &State, id: CardId| level() >= 5 && st.cards[id as usize].known_in_deck;
+    let deck = &st.players[me as usize].deck;
+    let mut free: Vec<CardId> = deck.iter().copied().filter(|&id| !keep(st, id)).collect();
+    if free.len() == deck.len() {
+        rng.shuffle(&mut st.players[me as usize].deck);
+        return;
+    }
+    rng.shuffle(&mut free);
+    let mut it = free.into_iter();
+    let new: Vec<CardId> = deck.iter().map(|&id| if keep(st, id) { id } else { it.next().expect("同じ枚数") }).collect();
+    st.players[me as usize].deck = new;
+}
+
+/// 前の版のNPC。`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3、`LegacyAgent(4)` は rule-v4（メインフェイズの先読みが1手）。
 pub struct LegacyAgent(pub u8);
 
 impl Agent for LegacyAgent {
@@ -83,6 +160,9 @@ impl Agent for LegacyAgent {
 /// メインフェイズの先読みで、1手目の候補から2手目以降を読む数。
 const SEARCH_WIDTH: usize = 4;
 
+/// メインフェイズの先読みで、1手目のあとに読む手の数（rule-v5。rule-v4 は1）。
+const MAIN_DEPTH: u32 = 3;
+
 impl Agent for RuleAgent {
     fn name(&self) -> String {
         format!("rule-v{}", level())
@@ -98,6 +178,54 @@ impl Agent for RuleAgent {
 }
 
 /// 手札や山札のカードの「残しておきたさ」。捨てるときは低いものから捨てる。
+/// 効果の処理 `id` で選んだ枚数1枚につき、相手のキャラのBPを下げる処理を探す（5レイド一護、5レイドブラック羽川）。
+/// 見つかれば（1枚あたりの下げ幅, 下げる相手を前の処理で選んでいればその処理の id）。
+fn per_card_bp_down(steps: &'static [Step], id: &str) -> Option<(i32, Option<&'static str>)> {
+    for st in steps {
+        let found = match st {
+            Step::ActOn { target, acts, .. } => acts.iter().find_map(|a| match a {
+                Act::Bp { amount, per_step: Some(p) } if p == id && *amount < 0 => Some((-*amount, target.from_step.as_deref())),
+                _ => None,
+            }),
+            Step::May { steps, .. } | Step::Group { steps, .. } | Step::MayPayAp { steps, .. } => per_card_bp_down(steps, id),
+            Step::Choose { options, .. } => options.iter().find_map(|o| per_card_bp_down(&o.steps, id)),
+            _ => None,
+        };
+        if found.is_some() {
+            return found;
+        }
+    }
+    None
+}
+
+/// 「場外のカードをリムーブする」「手札を場外に置く」枚数に比例してBPを下げる効果で、何枚選ぶか。
+/// 相手のキャラ1枚をBP0以下にして退場させられる枚数（`limit` 枚まで）。退場させられなければ None。
+fn cards_to_ko(s: &State, me: u8, ctx: usize, id: &str, limit: usize) -> Option<usize> {
+    let src = s.ctxs.get(ctx)?.source;
+    let def = s.cards[src as usize].def;
+    let (per, from) = def.abilities.iter().find_map(|ab| per_card_bp_down(&ab.steps, id))?;
+    let need = |c: CardId| -> usize { (s.bp(c).max(0) as usize).div_ceil(per as usize) };
+    match from {
+        // 下げる相手は、もう選んである（5レイドブラック羽川）。
+        Some(tid) => {
+            let t = *s.ctxs[ctx].results.iter().rev().find(|r| r.id == tid)?.picked.first()?;
+            let n = need(t);
+            (s.on_field(t) && n <= limit).then_some(n)
+        }
+        // 下げる相手はこのあと選ぶ（5レイド一護）。退場させられる中で、一番厄介なキャラに足りる枚数。
+        None => s.players[1 - me as usize]
+            .front
+            .iter()
+            .copied()
+            .filter(|&c| need(c) <= limit)
+            .max_by(|&a, &b| {
+                let w = |c: CardId| eval::lingering(s, c) + s.bp(c) as f32 / 1000.0;
+                w(a).total_cmp(&w(b))
+            })
+            .map(need),
+    }
+}
+
 fn keep_value(s: &State, id: CardId) -> i32 {
     let def = s.cards[id as usize].def;
     let mut v = def.req as i32 * 10 + def.bp.unwrap_or(0) as i32 / 1000;
@@ -106,6 +234,10 @@ fn keep_value(s: &State, id: CardId) -> i32 {
     }
     if def.card_type == CardType::Event {
         v += 15;
+    }
+    // フィールドはBPを持たないが、エナジーになり、退場時などの効果がデッキの軸になる（撫子の蛇切縄・ご神体）。
+    if def.card_type == CardType::Field {
+        v += 30;
     }
     v
 }
@@ -142,7 +274,7 @@ impl RuleAgent {
             for k in 0..SAMPLES {
                 let mut st = s.clone();
                 let mut rng = Rng::new(seed ^ ((k + 1) * 0x9E37_79B9));
-                rng.shuffle(&mut st.players[me as usize].deck);
+                shuffle_deck(&mut st, me, &mut rng);
                 if st.step(&Action::ExtraDraw { use_it }).is_err() {
                     return false;
                 }
@@ -184,7 +316,7 @@ impl RuleAgent {
         let color = Self::color(st, me);
         let mine: i32 = pl.front.iter().map(|&c| 50 + st.bp(c) / 100).sum();
         let theirs: i32 = opp.front.iter().map(|&c| if st.cards[c as usize].rested { 10 } else { 50 + st.bp(c) / 100 }).sum();
-        let energy = st.energy(me, color).min(ENERGY_GOAL) as i32 * 40;
+        let energy = st.energy(me, color).min(energy_goal(st, me)) as i32 * 40;
         mine + energy + pl.hand.len() as i32 * 8 - theirs
     }
 
@@ -246,7 +378,7 @@ impl RuleAgent {
                         for a in acts {
                             match a {
                                 // 自分のBPアップやブロックされない効果は、これからアタックするときだけ活きる。
-                                Act::Bp { amount } if target.this && to == Line::Front && pre => v += amount / 100,
+                                Act::Bp { amount, .. } if target.this && to == Line::Front && pre => v += amount / 100,
                                 Act::Grant { .. } if target.this && to == Line::Front && pre => v += 20,
                                 Act::Rest if target.side == Some(Side::Opp) && opp_active_front => v += 30,
                                 _ => {}
@@ -293,7 +425,17 @@ impl RuleAgent {
             // 同じ点数なら、動かす枚数の少ないほうを選ぶ。
             v -= 1;
         }
-        if front_n > LINE_MAX || energy_n > LINE_MAX || energy < before.min(ENERGY_GOAL as i32) {
+        let goal = energy_goal(s, me) as i32;
+        // エナジーLが埋まっていて目標に届かないときは、発生エナジー2のカードを手札から入れ替えで置けるなら、1つ下がる動かし方も試す
+        // （撫子の 0撫子 を前に出して 3暦 をエナジーLに置く、など。良し悪しはこのあとの先読みで比べる）。
+        let swap_up = pl.energy.len() >= LINE_MAX
+            && before < goal
+            && energy == before - 1
+            && pl.hand.iter().any(|&h| {
+                let d = s.cards[h as usize].def;
+                d.card_type != CardType::Event && d.color == color && d.gen.unwrap_or(0) >= 2 && d.req as i32 <= energy
+            });
+        if front_n > LINE_MAX || energy_n > LINE_MAX || (energy < before.min(goal) && !swap_up) {
             return None;
         }
         Some(v)
@@ -336,7 +478,7 @@ impl RuleAgent {
         let mut best: Option<(f32, Vec<CardId>)> = None;
         for (_, plan) in plans {
             let mut c = s.clone();
-            Rng::new(seed).shuffle(&mut c.players[me as usize].deck);
+            shuffle_deck(&mut c, me, &mut Rng::new(seed));
             let toggles = selected.iter().filter(|x| !plan.contains(x)).chain(plan.iter().filter(|x| !selected.contains(x)));
             if toggles.map(|&card| c.step(&Action::ToggleMove { card })).any(|r| r.is_err()) || c.step(&Action::ConfirmMoves).is_err() {
                 continue;
@@ -371,7 +513,8 @@ impl RuleAgent {
             match c {
                 Cost::RestSelf if s.cards[card as usize].area == Area::Front => cost += Self::front_value(s, card),
                 Cost::RestSelf => {}
-                Cost::Discard { count } => {
+                Cost::PayAp { .. } => return -1,
+                Cost::Discard { count, .. } => {
                     // 捨てたあとも手札が残るときだけ使う。
                     if pl.hand.len() <= *count as usize {
                         return -1;
@@ -415,7 +558,13 @@ impl RuleAgent {
                 })
             }
             Decision::Main { .. } if !legacy() => {
-                let depth = if LOOKAHEAD.with(|l| l.get()) > 0 { 0 } else { 1 };
+                let depth = if LOOKAHEAD.with(|l| l.get()) > 0 {
+                    0
+                } else if level() >= 5 {
+                    MAIN_DEPTH
+                } else {
+                    1
+                };
                 Some(Self::search_main(s, me, depth).1.unwrap_or(Action::EndMain))
             }
             Decision::Main { .. } => {
@@ -475,7 +624,7 @@ impl RuleAgent {
                 Self::select(s, me, cands, chosen, *min, *max, purpose)
             }
             Decision::YesNo { purpose, .. } => Some(match purpose {
-                YesNoFor::May { .. } => Action::Yes,
+                YesNoFor::May { .. } | YesNoFor::PayAp { .. } | YesNoFor::ReplaceLeave { .. } => Action::Yes,
                 YesNoFor::RaidToFront { .. } => {
                     if pl.front.len() < LINE_MAX {
                         Action::Yes
@@ -487,10 +636,32 @@ impl RuleAgent {
             Decision::Choice { n, purpose, .. } => Some(Action::ChooseOption {
                 index: match purpose {
                     OptionFor::Instead { .. } => 1,
-                    OptionFor::ActivateAp { .. } => n - 1,
+                    OptionFor::ActivateAp { .. } | OptionFor::Mill { .. } => n - 1,
+                    // 2つまで選べるなら両方。1つだけなら、自分のメインフェイズ中は、選んだあとの盤面の点数で比べる
+                    // （ご神体の退場時の「必要エナジー−3」と「【狙い撃ち】」など）。それ以外は上の選択肢。
+                    OptionFor::Choose { sets, .. } => {
+                        if sets.last().is_some_and(|x| x.len() > 1) {
+                            n - 1
+                        } else if level() >= 5 && s.active == me && s.phase == Phase::Main {
+                            Self::best_option(s, me, *n)
+                        } else {
+                            0
+                        }
+                    }
+                    // 山札に一番多く残っている必要エナジーを指定する（見えているカードを除いた残りから数える）。
+                    OptionFor::Declare { .. } => Self::likely_req(s, me),
+                    // 登場させられるなら、レイドを優先し、なければフロントLに出す。
+                    OptionFor::RevealPlay { raid_onto, .. } => {
+                        if raid_onto.is_empty() {
+                            1
+                        } else {
+                            3
+                        }
+                    }
+                    OptionFor::PlaceLine { raid_onto, .. } if !raid_onto.is_empty() => 2,
                     OptionFor::PlaceLine { .. } => {
                         let color = Self::color(s, me);
-                        if pl.energy.len() < LINE_MAX && s.energy(me, color) < ENERGY_GOAL {
+                        if pl.energy.len() < LINE_MAX && s.energy(me, color) < energy_goal(s, me) {
                             1
                         } else {
                             0
@@ -508,12 +679,18 @@ impl RuleAgent {
     fn fair_clone(s: &State, me: u8, k: u64) -> State {
         let mut c = s.clone();
         let seed = s.turn as u64 * 2_654_435_761 + s.players[me as usize].hand.iter().map(|&x| x as u64 * 7).sum::<u64>() + k * 97;
-        let pl = &mut c.players[me as usize];
-        let mut hidden: Vec<CardId> = pl.deck.iter().chain(&pl.life).copied().collect();
+        // 効果で山札の上や下に置いたカード（`known_in_deck`）は、位置を知っているのでそのまま残す（rule-v5）。
+        // それ以外の山札とライフのカードを混ぜて、空いた場所に入れ直す。
+        let keep = |c: &State, id: CardId| level() >= 5 && c.cards[id as usize].known_in_deck;
+        let pl = &c.players[me as usize];
+        let mut hidden: Vec<CardId> = pl.life.iter().chain(pl.deck.iter().filter(|&&id| !keep(&c, id))).copied().collect();
         Rng::new(seed).shuffle(&mut hidden);
-        let n_life = pl.life.len();
+        let n_life = c.players[me as usize].life.len();
+        let mut rest = hidden[n_life..].iter().copied();
+        let deck: Vec<CardId> = c.players[me as usize].deck.iter().map(|&id| if keep(&c, id) { id } else { rest.next().expect("同じ枚数") }).collect();
+        let pl = &mut c.players[me as usize];
         pl.life = hidden[..n_life].to_vec();
-        pl.deck = hidden[n_life..].to_vec();
+        pl.deck = deck;
         // カードの置き場所の記録も、入れ替えた先に合わせる。
         for (i, &id) in hidden.iter().enumerate() {
             c.cards[id as usize].area = if i < n_life { Area::Life } else { Area::Deck };
@@ -548,8 +725,16 @@ impl RuleAgent {
         const SAMPLES: u64 = 4;
         let mut best = (f32::MIN, Action::EndAttack);
         // 点数が同じならBPの高いキャラから（rule-v3 と同じ順）。
-        let mut order: Vec<Action> = legal.iter().filter(|a| matches!(a, Action::Attack { .. })).cloned().collect();
-        order.sort_by_key(|a| if let Action::Attack { card } = a { -s.bp(*card) } else { 0 });
+        // 【狙い撃ち】のアタック（相手のキャラを指定する）も候補に入れる（rule-v5）。
+        let mut order: Vec<Action> = legal
+            .iter()
+            .filter(|a| matches!(a, Action::Attack { .. }) || (level() >= 5 && matches!(a, Action::Snipe { .. })))
+            .cloned()
+            .collect();
+        order.sort_by_key(|a| match a {
+            Action::Attack { card } | Action::Snipe { card, .. } => -s.bp(*card),
+            _ => 0,
+        });
         // 「アタックを終える（2点止め）」も比べてみたが、NPC同士で弱くなったので候補に入れない。
         if order.len() <= 1 {
             return order.pop().unwrap_or(Action::EndAttack);
@@ -579,6 +764,25 @@ impl RuleAgent {
             }
             if sum > best.0 + 0.01 {
                 best = (sum, a);
+            }
+        }
+        best.1
+    }
+
+    /// 選択肢を1つずつ選んでみて、メインフェイズに戻ったときの点数が一番高いもの（同じなら上のもの）。
+    /// 山札の順番は知らないことにするため、自分の山札とライフを混ぜ直してから試す（どの選択肢も同じ混ぜ方）。
+    fn best_option(s: &State, me: u8, n: u8) -> u8 {
+        let mut best = (f32::MIN, 0);
+        let base = Self::fair_clone(s, me, 0);
+        for i in 0..n {
+            let mut c = base.clone();
+            if c.step(&Action::ChooseOption { index: i }).is_err() {
+                continue;
+            }
+            Self::advance_to_main(&mut c, me);
+            let v = Self::value(&c, me);
+            if v > best.0 + 0.01 {
+                best = (v, i);
             }
         }
         best.1
@@ -684,7 +888,7 @@ impl RuleAgent {
 
     fn value(st: &State, me: u8) -> f32 {
         let w = Weights { life_curve: level() >= 4, ..Weights::default() };
-        eval::score(st, me, &w, ENERGY_GOAL)
+        eval::score(st, me, &w, energy_goal(st, me))
     }
 
     /// メインフェイズの手を先読みで選ぶ。戻り値は（このメインフェイズを終えたときの点数, 最初の1手）。
@@ -695,7 +899,7 @@ impl RuleAgent {
     fn search_main(s: &State, me: u8, depth: u32) -> (f32, Option<Action>) {
         let mut st = s.clone();
         let seed = s.turn as u64 * 7_919 + s.players[me as usize].hand.iter().map(|&c| c as u64 * 31).sum::<u64>();
-        Rng::new(seed).shuffle(&mut st.players[me as usize].deck);
+        shuffle_deck(&mut st, me, &mut Rng::new(seed));
         Self::search_from(&st, me, depth)
     }
 
@@ -713,9 +917,10 @@ impl RuleAgent {
             let at_main = matches!(child.decision, Decision::Main { player } if player == me) && !child.is_over();
             let total = if !at_main {
                 v
-            } else if depth > 0 && i < SEARCH_WIDTH {
+            } else if depth > 0 && (i < SEARCH_WIDTH || (is_ap_ramp(st, &a) && ramp_on(st, me))) {
+                // APカードをアクティブにするイベントは、使ったその場では点が下がるので、順位に関係なく続きを読む。
                 Self::search_from(&child, me, depth - 1).0
-            } else if depth == 0 && i == 0 {
+            } else if depth == 0 && (i == 0 || (is_ap_ramp(st, &a) && ramp_on(st, me))) {
                 Self::greedy_main(child, me)
             } else {
                 // 読まない手は、その1手の点数で比べる。
@@ -730,14 +935,28 @@ impl RuleAgent {
     }
 
     /// 1手ずつ、一番点の上がる手を選んでメインフェイズを終えるまで進めたときの点数。
-    fn greedy_main(mut st: State, me: u8) -> f32 {
+    fn greedy_main(st: State, me: u8) -> f32 {
+        Self::greedy_main_inner(st, me, true)
+    }
+
+    /// `ramp` が true なら、APカードをアクティブにするイベントは、使ったあとの続き（ここから先の `greedy`）の点数で比べる。
+    fn greedy_main_inner(mut st: State, me: u8, ramp: bool) -> f32 {
         for _ in 0..20 {
             let stop = Self::value(&st, me);
             let best = st
                 .legal_actions()
                 .into_iter()
                 .filter(|a| *a != Action::EndMain)
-                .filter_map(|a| Self::try_main(&st, me, &a))
+                .filter_map(|a| {
+                    let (c, v) = Self::try_main(&st, me, &a)?;
+                    let at_main = matches!(c.decision, Decision::Main { player } if player == me) && !c.is_over();
+                    if ramp && at_main && is_ap_ramp(&st, &a) && ramp_on(&st, me) {
+                        let follow = Self::greedy_main_inner(c.clone(), me, false);
+                        Some((c, follow))
+                    } else {
+                        Some((c, v))
+                    }
+                })
                 .max_by(|a, b| a.1.total_cmp(&b.1));
             match best {
                 Some((c, v)) if v > stop + 0.01 => {
@@ -808,7 +1027,7 @@ impl RuleAgent {
                     return -1;
                 }
                 match line {
-                    Line::Energy if energy < ENERGY_GOAL => 50 + def.gen.unwrap_or(0) as i32 * 10 - def.bp.unwrap_or(0) as i32 / 1000,
+                    Line::Energy if energy < energy_goal(s, me) => 50 + def.gen.unwrap_or(0) as i32 * 10 - def.bp.unwrap_or(0) as i32 / 1000,
                     Line::Energy => -1,
                     Line::Front => 40 + def.bp.unwrap_or(0) as i32 / 500,
                 }
@@ -816,6 +1035,17 @@ impl RuleAgent {
             Action::Activate { card, ability } => Self::activate_move_score(s, me, card, ability),
             _ => 0,
         }
+    }
+
+    /// 山札に残っていそうな必要エナジーのうち、一番多いもの（自分に見えないカードから数える）。
+    fn likely_req(s: &State, me: u8) -> u8 {
+        let mut count = [0u32; 16];
+        for c in s.cards.iter().filter(|c| c.owner == me) {
+            if matches!(c.area, crate::engine::Area::Deck | crate::engine::Area::Life) {
+                count[(c.def.req as usize).min(15)] += 1;
+            }
+        }
+        (0..16).max_by_key(|&i| count[i]).unwrap_or(0) as u8
     }
 
     fn select(
@@ -851,7 +1081,7 @@ impl RuleAgent {
                 let tried = opts.into_iter().filter_map(|o| {
                     let mut c = s.clone();
                     // 山札の順番は知らないことにするため、混ぜ直してから試す（どの候補も同じ混ぜ方）。
-                    Rng::new(seed).shuffle(&mut c.players[me as usize].deck);
+                    shuffle_deck(&mut c, me, &mut Rng::new(seed));
                     match o {
                         Some(card) => {
                             c.step(&Action::Select { card }).ok()?;
@@ -881,7 +1111,19 @@ impl RuleAgent {
                     _ => rest.first().map(|&card| Action::Select { card }),
                 }
             }
-            SelectFor::ActOn { acts, .. } => {
+            SelectFor::ActOn { acts, ctx, .. } => {
+                // BPを下げる効果で、相手のキャラが退場するなら（BP0以下になるなら）その中で一番厄介なキャラを優先する。
+                let bp_down: i32 = acts
+                    .iter()
+                    .map(|a| match a {
+                        Act::Bp { amount, per_step: None } => *amount,
+                        Act::Bp { amount, per_step: Some(p) } => {
+                            let k = s.ctxs.get(*ctx).and_then(|x| x.results.iter().rev().find(|r| r.id == p)).map_or(0, |r| r.picked.len());
+                            amount * k as i32
+                        }
+                        _ => 0,
+                    })
+                    .sum();
                 let opp_side = rest.first().is_some_and(|&c| s.cards[c as usize].owner != me);
                 let good_for_target = acts.iter().all(|a| matches!(a, Act::Activate | Act::Bp { .. } | Act::Grant { .. }));
                 if opp_side && level() >= 4 && chosen.is_empty() && LOOKAHEAD.with(|l| l.get()) == 0 {
@@ -909,6 +1151,15 @@ impl RuleAgent {
                         Some((_, None)) => Some(Action::DoneSelecting),
                         None => take(by(&|c| s.bp(c))),
                     }
+                } else if opp_side && bp_down < 0 {
+                    // 退場させられるキャラ（厄介な順）を優先し、なければBPの高いものから。
+                    take(by(&|c| {
+                        if s.bp(c) + bp_down <= 0 {
+                            1_000_000 + (eval::lingering(s, c) * 1000.0) as i32 + s.bp(c)
+                        } else {
+                            s.bp(c)
+                        }
+                    }))
                 } else if opp_side {
                     // 相手のキャラには、BPの高いものから。
                     take(by(&|c| s.bp(c)))
@@ -921,6 +1172,40 @@ impl RuleAgent {
                         let front = s.cards[c as usize].area == crate::engine::Area::Front;
                         s.bp(c) + if front { 10_000 } else { 0 } + if s.cards[c as usize].rested { 5_000 } else { 0 }
                     }))
+                } else if level() >= 5 && !opp_side && chosen.is_empty() && s.active == me && s.phase == Phase::Main {
+                    // 自分のカードを退場させるなど（解呪の儀式で退場させるフィールドなど）は、自分のメインフェイズなら
+                    // 候補ごとに試し、メインフェイズに戻ったときの点数が一番高いものを選ぶ（rule-v5）。
+                    let mut opts: Vec<Option<CardId>> = rest.iter().copied().map(Some).collect();
+                    if done {
+                        opts.push(None);
+                    }
+                    let base = Self::fair_clone(s, me, 0);
+                    let tried = opts.into_iter().filter_map(|o| {
+                        let mut c = base.clone();
+                        match o {
+                            Some(card) => {
+                                c.step(&Action::Select { card }).ok()?;
+                                if matches!(c.decision, Decision::Select { .. }) {
+                                    c.step(&Action::DoneSelecting).ok()?;
+                                }
+                            }
+                            None => c.step(&Action::DoneSelecting).ok()?,
+                        }
+                        Self::advance_to_main(&mut c, me);
+                        Some((Self::value(&c, me), o))
+                    });
+                    let mut best: Option<(f32, Option<CardId>)> = None;
+                    for (v, o) in tried {
+                        if best.as_ref().is_none_or(|b| v > b.0 + 0.01) {
+                            best = Some((v, o));
+                        }
+                    }
+                    match best {
+                        Some((_, Some(card))) => Some(Action::Select { card }),
+                        Some((_, None)) => Some(Action::DoneSelecting),
+                        None if done => Some(Action::DoneSelecting),
+                        None => take(by(&|c| -s.bp(c))),
+                    }
                 } else if done {
                     // 自分のキャラを動かす・退場させるなどは、選ばなくてよいなら選ばない。
                     Some(Action::DoneSelecting)
@@ -928,13 +1213,47 @@ impl RuleAgent {
                     take(by(&|c| -s.bp(c)))
                 }
             }
-            SelectFor::LookPick { .. } | SelectFor::PlayFromHand { .. } => {
+            SelectFor::Transfer { .. } => take(rest.first().copied()),
+            // 山札の上に戻す順番: 残したいカードほど後に選ぶ（最後に選んだカードが一番上）。
+            SelectFor::LookOrder { .. } => take(by(&|c| -keep_value(s, c))),
+            SelectFor::ToRemoved { ctx, id } => {
+                // BPを下げて退場させられるなら、その枚数だけリムーブする（5レイド一護）。
+                let want = id.and_then(|id| cards_to_ko(s, me, *ctx, id, max as usize)).unwrap_or(0);
+                if done && chosen.len() >= want {
+                    return Some(Action::DoneSelecting);
+                }
+                take(by(&|c| -keep_value(s, c)))
+            }
+            SelectFor::Fetch { ctx, id, to: crate::card::Dest::Trash }
+                if cands.iter().all(|&c| s.cards[c as usize].area == Area::Hand) =>
+            {
+                // 手札を場外に置く枚数に比例してBPを下げる（5レイドブラック羽川）。手札2枚まで（レイド状態のキャラなら3枚まで）で退場させられるなら置く。
+                let want = id
+                    .and_then(|id| {
+                        let n = cards_to_ko(s, me, *ctx, id, max as usize)?;
+                        let src = s.ctxs[*ctx].source;
+                        let t = s.ctxs[*ctx].results.iter().flat_map(|r| r.picked.iter()).copied().find(|&c| s.cards[c as usize].owner != me && c != src);
+                        let cap = if t.is_some_and(|t| s.is_raided(t)) { 3 } else { 2 };
+                        (n <= cap).then_some(n)
+                    })
+                    .unwrap_or(0);
+                if done && chosen.len() >= want {
+                    return Some(Action::DoneSelecting);
+                }
+                take(by(&|c| -keep_value(s, c)))
+            }
+            SelectFor::LookPick { .. } | SelectFor::PlayFromHand { .. } | SelectFor::Fetch { .. } => {
                 if !chosen.is_empty() && done {
                     return Some(Action::DoneSelecting);
                 }
                 take(by(&|c| keep_value(s, c)))
             }
-            SelectFor::Discard | SelectFor::HandLimit | SelectFor::ActivateDiscard { .. } => {
+            SelectFor::Discard
+            | SelectFor::HandLimit
+            | SelectFor::ActivateDiscard { .. }
+            | SelectFor::HandToTop { .. }
+            | SelectFor::ProtectCost
+            | SelectFor::DiscardRecord { .. } => {
                 take(by(&|c| -keep_value(s, c)))
             }
             SelectFor::MassMove => {

@@ -44,10 +44,10 @@ fn shuffle_hidden(s: &mut State, p: usize, with_hand: bool, seed: u64) {
 
 #[test]
 fn observation_hides_what_the_player_cannot_see() {
-    let decks = ua_engine::db::decks();
+    let decks = ua_engine::db::default_pair();
     let mut checked = 0;
     for seed in 0..40u64 {
-        let mut s = State::new_game([&decks[0].1, &decks[1].1], (seed % 2) as u8, Config::default(), seed);
+        let mut s = State::new_game([&decks[0], &decks[1]], (seed % 2) as u8, Config::default(), seed);
         let mut agents = [RandomAgent(Rng::new(seed ^ 1)), RandomAgent(Rng::new(seed ^ 2))];
         let mut n = 0u64;
         while !s.is_over() {
@@ -76,21 +76,21 @@ fn observation_hides_what_the_player_cannot_see() {
 /// カードを選ぶ場面は候補があるときだけ作られるので、入れると相手の手札や山札の上が分かってしまう。
 #[test]
 fn observation_hides_the_opponents_decision_details() {
-    let decks = ua_engine::db::decks();
+    let decks = ua_engine::db::default_pair();
     let mut checked = 0;
     for seed in 0..100u64 {
-        let mut s = State::new_game([&decks[0].1, &decks[1].1], (seed % 2) as u8, Config::default(), seed);
+        let mut s = State::new_game([&decks[0], &decks[1]], (seed % 2) as u8, Config::default(), seed);
         let mut agents = [RandomAgent(Rng::new(seed ^ 3)), RandomAgent(Rng::new(seed ^ 4))];
         while !s.is_over() {
             if let Some(d) = s.decision.player() {
                 let g = observe(&s, 1 - d).globals;
                 assert!(g[8..24].iter().all(|&x| x == 0.0), "seed {seed}: 相手の場面の種類が見えている");
-                assert!(g[46..61].iter().all(|&x| x == 0.0), "seed {seed}: 相手の場面の中身が見えている");
+                assert!(g[46..69].iter().all(|&x| x == 0.0), "seed {seed}: 相手の場面の中身が見えている");
                 assert_eq!(g[24], 0.0);
-                assert_eq!(g[61], 1.0);
+                assert_eq!(g[69], 1.0);
                 let mine = observe(&s, d).globals;
                 assert_eq!(mine[8..24].iter().sum::<f32>(), 1.0);
-                assert_eq!(mine[61], 0.0);
+                assert_eq!(mine[69], 0.0);
                 checked += 1;
             }
             let legal = s.legal_actions();
@@ -104,9 +104,9 @@ fn observation_hides_the_opponents_decision_details() {
 
 #[test]
 fn every_legal_action_has_features_and_points_at_visible_cards() {
-    let decks = ua_engine::db::decks();
+    let decks = ua_engine::db::default_pair();
     for seed in 0..20u64 {
-        let mut s = State::new_game([&decks[0].1, &decks[1].1], (seed % 2) as u8, Config::default(), seed);
+        let mut s = State::new_game([&decks[0], &decks[1]], (seed % 2) as u8, Config::default(), seed);
         let mut agent = RandomAgent(Rng::new(seed));
         while !s.is_over() {
             let legal = s.legal_actions();

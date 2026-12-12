@@ -8,6 +8,7 @@
 //! 「〜にブロックされない」に当たらないときだけ止められる。ブロックしたキャラはレストになるので、
 //! 1枚で止められるのは1回だけ。相手が一番多く止められる割り振りで数える。
 
+use crate::card::Keyword;
 use crate::engine::{CardId, Phase, State};
 
 /// 点数の重み。数字は strategy-theory.md 2-1 の値から始め、自己対戦で調整する。
@@ -29,13 +30,15 @@ pub struct Weights {
     pub life: f32,
     /// 自分のエナジー1つ（目標に届くまで）。
     pub energy: f32,
+    /// このターン【狙い撃ち】で相手のキャラ1枚を退場させられる見込み1回（アタックフェイズの前だけ数える）。
+    pub snipe: f32,
     /// 残り少ないライフを重く数えるか（残り3枚目を1.5、2枚目を2、最後の1枚を3と数える）。
     pub life_curve: bool,
 }
 
 impl Default for Weights {
     fn default() -> Self {
-        Weights { attack_now: 2.0, attack_next: 1.0, defend: 1.5, impact: 1.0, hand: 1.0, front: 1.0, life: 1.0, energy: 2.5, life_curve: true }
+        Weights { attack_now: 2.0, attack_next: 1.0, defend: 1.5, impact: 1.0, hand: 1.0, front: 1.0, life: 1.0, energy: 2.5, snipe: 2.0, life_curve: true }
     }
 }
 
@@ -44,7 +47,8 @@ impl Default for Weights {
 /// `attackers` のうち、`blockers` の割り振りで止められない数を返す。
 /// 止める割り振りは、2部グラフの最大マッチング（どちらも多くて4枚なので全部試す）。
 pub fn effective_attacks(s: &State, attackers: &[CardId], blockers: &[CardId]) -> (u32, u32) {
-    let can_stop = |a: CardId, b: CardId| s.bp(b) > s.bp(a) && s.can_block(a, b);
+    // 【狙い撃ち】を持つキャラは、指定したキャラとバトルし、ブロックされない（A22）。
+    let can_stop = |a: CardId, b: CardId| s.bp(b) > s.bp(a) && s.can_block(a, b) && !s.has_keyword(a, Keyword::Snipe);
     // 止められるアタッカーの数が最大になる割り振りと、そのとき止められないアタッカーの【インパクト】の合計。
     // マッチングの数が同じなら、【インパクト】の大きいアタッカーを止めるほうを相手は選ぶ。
     fn search(i: usize, used: u32, att: &[(CardId, u32)], blk: &[CardId], stop: &dyn Fn(CardId, CardId) -> bool) -> (u32, u32) {
@@ -94,6 +98,9 @@ pub fn score(s: &State, me: u8, w: &Weights, energy_goal: u32) -> f32 {
         let blk: Vec<CardId> = opp.front.iter().copied().filter(|&c| active(s, c)).collect();
         let (n, imp) = effective_attacks(s, &att, &blk);
         v += w.attack_now * n as f32 + w.impact * imp as f32;
+        // 【狙い撃ち】で相手のキャラを指定して勝てるなら、そのキャラを退場させられる（A22）。
+        let snipers = att.iter().filter(|&&c| s.has_keyword(c, Keyword::Snipe) && opp.front.iter().any(|&o| s.bp(c) >= s.bp(o))).count();
+        v += w.snipe * snipers as f32;
     }
 
     // 次の自分のターン: 自分のキャラはエンドフェイズでアクティブになる（次の1回アクティブにならないキャラを除く）。

@@ -31,7 +31,37 @@ pub fn card_db() -> &'static CardDb {
     })
 }
 
-/// `data/decks.json` の2デッキを、カード50枚の番号の並びとして返す。
+/// これまでの試合やテストで使ってきた2デッキ（デッキ1、デッキ2の順）。
+pub const DEFAULT_PAIR: [&str; 2] = ["green_vodka_scarlet", "yellow_oguri_tamamo"];
+
+/// 名前でデッキを探す（カード50枚の番号の並び）。
+pub fn deck(name: &str) -> Vec<String> {
+    decks().into_iter().find(|d| d.0 == name).unwrap_or_else(|| panic!("デッキ {name} が decks.json にありません")).1
+}
+
+/// これまでの2デッキ（`DEFAULT_PAIR`）。
+pub fn default_pair() -> [Vec<String>; 2] {
+    [deck(DEFAULT_PAIR[0]), deck(DEFAULT_PAIR[1])]
+}
+
+/// カード50枚の番号の並びが、decks.json のどのデッキと同じか（並び順は問わない）。
+pub fn deck_key(cards: &[String]) -> Option<&'static str> {
+    static SORTED: OnceLock<Vec<(String, Vec<String>)>> = OnceLock::new();
+    let all = SORTED.get_or_init(|| {
+        decks()
+            .into_iter()
+            .map(|(name, mut list)| {
+                list.sort();
+                (name, list)
+            })
+            .collect()
+    });
+    let mut mine = cards.to_vec();
+    mine.sort();
+    all.iter().find(|(_, list)| *list == mine).map(|(name, _)| name.as_str())
+}
+
+/// `data/decks.json` のデッキすべてを、名前の順に、カード50枚の番号の並びとして返す。
 pub fn decks() -> Vec<(String, Vec<String>)> {
     let value: serde_json::Value = crate::load_json(&crate::engine_dir().join("data/decks.json"))
         .unwrap_or_else(|e| panic!("{e}"));
