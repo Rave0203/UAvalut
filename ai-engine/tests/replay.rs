@@ -6,12 +6,12 @@ use ua_engine::rng::Rng;
 
 #[test]
 fn logged_games_replay_to_the_same_result() {
-    let decks = ua_engine::db::decks();
-    let names = [decks[0].0.clone(), decks[1].0.clone()];
+    let decks = ua_engine::db::default_pair();
+    let names = ua_engine::db::DEFAULT_PAIR.map(String::from);
     for seed in 0..40u64 {
         let first = (seed % 2) as u8;
         let mut rng = Rng::new(seed ^ 0xA5A5_5A5A);
-        let mut s = State::new_game([&decks[0].1, &decks[1].1], first, Config::default(), seed);
+        let mut s = State::new_game([&decks[0], &decks[1]], first, Config::default(), seed);
         let mut rec = Recorder::new(&s, seed, names.clone(), ["random".into(), "random".into()]);
         while !s.is_over() {
             let legal = s.legal_actions();
@@ -30,7 +30,7 @@ fn logged_games_replay_to_the_same_result() {
             .iter()
             .map(|a| serde_json::from_value(a["a"].clone()).unwrap())
             .collect();
-        let r = replay([&decks[0].1, &decks[1].1], json["first"].as_u64().unwrap() as u8, json["seed"].as_u64().unwrap(), &actions)
+        let r = replay([&decks[0], &decks[1]], json["first"].as_u64().unwrap() as u8, json["seed"].as_u64().unwrap(), &actions)
             .unwrap_or_else(|e| panic!("seed {seed}: {e}"));
 
         assert!(r.is_over(), "seed {seed}: 再生しても試合が終わりません");

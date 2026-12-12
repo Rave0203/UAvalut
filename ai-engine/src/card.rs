@@ -226,6 +226,8 @@ pub enum Condition {
     OwnFrontOnlyName { name: String },
     /// 自分のリムーブエリアに `name` がある。
     RemovedHasName { name: String },
+    /// 自分の場外に `name` がある。
+    TrashHasName { name: String },
     /// このターンに、ほかの `name` をAPを払わずに手札から使った。
     UsedFromHandWithoutAp { name: String },
     /// このターンに自分の `name` の効果で山札のカードを手札に加えた。
@@ -264,7 +266,11 @@ pub enum Step {
         when: Option<StepIf>,
     },
     Discard {
+        /// 場外に置いたカードを、あとの処理で使うための名前。
+        id: Option<String>,
         count: u8,
+        /// 手札のうち、これに合うカードだけを置ける。
+        filter: Option<Filter>,
         #[serde(rename = "if")]
         when: Option<StepIf>,
     },
@@ -373,6 +379,7 @@ pub enum Step {
     /// このキャラの一番上のカードを、filter に合う自分のフロントLのキャラにレイドさせる（4レイドブラック羽川）。
     TransferTop { filter: Filter },
     /// このキャラをフロントLにレストで登場させ、その処理で場外に置いたカードを裏向きで下に置く（3スバル）。
+    #[serde(rename_all = "camelCase")]
     ReenterWithFaceDown { from_step: String },
 }
 

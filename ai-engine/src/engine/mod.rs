@@ -114,8 +114,8 @@ pub struct Player {
     pub ap_at_attack_start: u8,
     /// このターンのアタックフェイズに入った。
     pub attack_started: bool,
-    /// このターンに、山札のカードを効果で手札に加えたカードの名前。
-    pub deck_to_hand_by: Vec<&'static str>,
+    /// このターンに、山札のカードを効果で手札に加えたカード。
+    pub deck_to_hand_by: Vec<&'static Card>,
 }
 
 /// 【レイド】トリガーの使い方。

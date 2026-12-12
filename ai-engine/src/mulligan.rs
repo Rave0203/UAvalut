@@ -133,7 +133,9 @@ pub fn basic_rule(s: &State, me: u8) -> bool {
 pub fn decide(s: &State, me: u8, color: Color) -> bool {
     let (core, cheap) = hand_shape(s, me);
     let first = s.first == me;
-    let row = table().iter().find(|r| r.color == color && r.first == first && r.core == core && r.cheap == cheap);
+    // 表はウマ娘の2デッキの自己対戦で作ったもの。ほかのデッキには使わない。
+    let uma = s.cards.iter().filter(|c| c.owner == me).all(|c| c.def.no.contains("/UPD-"));
+    let row = table().iter().find(|r| uma && r.color == color && r.first == first && r.core == core && r.cheap == cheap);
     match row {
         Some(r) if r.keep_games >= MIN_GAMES && r.redraw_games >= MIN_GAMES && (r.redraw_rate() - r.keep_rate()).abs() >= MIN_DIFF => {
             r.redraw_rate() > r.keep_rate()
@@ -160,13 +162,13 @@ impl Agent for BasicMulligan {
 /// 自己対戦で表を作る。デッキごとに `games` 試合。そのデッキのマリガンだけを半分ずつ「残す」「引き直す」に固定し、
 /// ほかの判断は両者ともNPC（マリガンは昔からの決まり）。
 pub fn study(games: u64) -> Vec<Row> {
-    let decks = crate::db::decks();
+    let decks = crate::db::default_pair();
     let mut rows: Vec<Row> = Vec::new();
     for seat in 0..2u8 {
         for seed in 0..games {
             let first = (seed % 2) as u8;
             let redraw = (seed / 2) % 2 == 1;
-            let mut s = State::new_game([&decks[0].1, &decks[1].1], first, Config::default(), seed + 9_000_000);
+            let mut s = State::new_game([&decks[0], &decks[1]], first, Config::default(), seed + 9_000_000);
             let mut ag = [BasicMulligan, BasicMulligan];
             let mut key = None;
             while !s.is_over() {

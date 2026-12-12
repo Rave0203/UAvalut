@@ -58,6 +58,17 @@ impl State {
         }
     }
 
+    /// カード `card` を、場のカード `top` の下に置く（テストや盤面づくり用）。`face_down` なら裏向き。
+    pub fn put_under(&mut self, top: CardId, card: CardId, face_down: bool) {
+        self.put(card, Area::Stack);
+        let owner = self.cards[card as usize].owner;
+        self.players[owner as usize].stack.retain(|&x| x != card);
+        let c = &mut self.cards[card as usize];
+        c.area = Area::Under;
+        c.face_down = face_down;
+        self.cards[top as usize].under.push(card);
+    }
+
     /// 山札の一番下に置く。
     pub(crate) fn put_bottom(&mut self, id: CardId) {
         self.put(id, Area::Deck);
@@ -437,10 +448,13 @@ impl State {
             Condition::RemovedHasName { name } => {
                 p.removed.iter().any(|&id| Self::has_name(self.cards[id as usize].def, name))
             }
+            Condition::TrashHasName { name } => {
+                p.trash.iter().any(|&id| Self::has_name(self.cards[id as usize].def, name))
+            }
             Condition::UsedFromHandWithoutAp { name } => p.used.iter().any(|u| {
                 u.card != source && u.ap_paid == 0 && Self::has_name(self.cards[u.card as usize].def, name)
             }),
-            Condition::DeckToHandBy { name } => p.deck_to_hand_by.iter().any(|n| n == name),
+            Condition::DeckToHandBy { name } => p.deck_to_hand_by.iter().any(|&d| Self::has_name(d, name)),
             Condition::OwnLifeAtMost { count } => p.life.len() <= *count as usize,
             Condition::OppFrontRestedAtMost { count } => {
                 let opp = &self.players[1 - player as usize];

@@ -7,8 +7,8 @@ use ua_engine::rng::Rng;
 
 /// 1試合して勝者を返す。
 fn play(agents: &mut [Box<dyn Agent>; 2], seed: u64) -> Option<u8> {
-    let decks = ua_engine::db::decks();
-    let mut s = State::new_game([&decks[0].1, &decks[1].1], (seed % 2) as u8, Config::default(), seed);
+    let decks = ua_engine::db::default_pair();
+    let mut s = State::new_game([&decks[0], &decks[1]], (seed % 2) as u8, Config::default(), seed);
     let mut n = 0;
     while !s.is_over() {
         let legal = s.legal_actions();
@@ -54,10 +54,10 @@ fn npc_vs_npc_finishes() {
 #[test]
 fn npc_decides_every_move_and_uses_moves() {
     use ua_engine::engine::{Action, Area, Decision};
-    let decks = ua_engine::db::decks();
+    let decks = ua_engine::db::default_pair();
     let (mut to_energy, mut activate) = (0, 0);
     for seed in 0..200u64 {
-        let mut s = State::new_game([&decks[0].1, &decks[1].1], (seed % 2) as u8, Config::default(), seed);
+        let mut s = State::new_game([&decks[0], &decks[1]], (seed % 2) as u8, Config::default(), seed);
         let mut npc = RuleAgent;
         let mut rnd = RandomAgent(Rng::new(seed));
         // 偶数の試合はNPC同士、奇数の試合は2人目がランダム。
@@ -92,10 +92,10 @@ fn npc_decides_every_move_and_uses_moves() {
 fn mulligan_odds_match_shuffling() {
     use ua_engine::engine::CardId;
     use ua_engine::mulligan;
-    let decks = ua_engine::db::decks();
+    let decks = ua_engine::db::default_pair();
     let mut checked = 0;
     for seed in 0..40u64 {
-        let s = State::new_game([&decks[0].1, &decks[1].1], (seed % 2) as u8, Config::default(), seed);
+        let s = State::new_game([&decks[0], &decks[1]], (seed % 2) as u8, Config::default(), seed);
         let me = s.decision.player().unwrap();
         let (keep, redraw) = mulligan::odds(&s, me);
         let pl = &s.players[me as usize];

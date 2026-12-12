@@ -204,6 +204,7 @@ fn check_step_refs(steps: &[Step], ids: &mut HashSet<String>, label: &str) {
             | Step::ActOn { id, .. }
             | Step::Mill { id, .. }
             | Step::Fetch { id, .. }
+            | Step::Discard { id, .. }
             | Step::HandToDeckTop { id, .. }
             | Step::TrashToRemoved { id, .. } => id.clone(),
             Step::May { id, .. } | Step::MayPayAp { id, .. } => Some(id.clone()),

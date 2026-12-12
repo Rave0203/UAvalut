@@ -21,7 +21,7 @@ struct Game {
 
 #[pymethods]
 impl Game {
-    /// 新しい試合を始める。`deck0`・`deck1` は `deck_names()` の名前（省略すると1つ目と2つ目のデッキ）。
+    /// 新しい試合を始める。`deck0`・`deck1` は `deck_names()` の名前（省略するとウマ娘の緑と黄）。
     /// `first` は先攻のプレイヤー（0 か 1）。`seed` は山札を混ぜる乱数の種。
     #[new]
     #[pyo3(signature = (seed, first = 0, deck0 = None, deck1 = None))]
@@ -32,7 +32,7 @@ impl Game {
         let decks = engine::db::decks();
         let pick = |name: Option<String>, default: usize| -> PyResult<Vec<String>> {
             match name {
-                None => Ok(decks[default].1.clone()),
+                None => Ok(engine::db::deck(engine::db::DEFAULT_PAIR[default])),
                 Some(n) => decks
                     .iter()
                     .find(|d| d.0 == n)

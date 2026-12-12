@@ -298,14 +298,23 @@ impl State {
                     self.draw(ctrl, *count);
                 }
             }
-            Step::Discard { count, when } => {
+            Step::Discard { id, count, filter, when } => {
                 if !self.step_if_ok(ctx, when) {
                     return;
                 }
-                let hand = self.players[ctrl as usize].hand.clone();
+                let mut hand = self.players[ctrl as usize].hand.clone();
+                if let Some(f) = filter {
+                    hand.retain(|&c| self.matches(c, f));
+                }
                 let n = (*count).min(hand.len() as u8);
+                let purpose = match id {
+                    Some(id) => SelectFor::DiscardRecord { ctx, id: id.as_str() },
+                    None => SelectFor::Discard,
+                };
                 if n > 0 {
-                    self.decision = Decision::Select { player, cands: hand, chosen: Vec::new(), min: n, max: n, purpose: SelectFor::Discard };
+                    self.decision = Decision::Select { player, cands: hand, chosen: Vec::new(), min: n, max: n, purpose };
+                } else {
+                    self.record(ctx, id.as_deref(), Vec::new(), Vec::new(), false);
                 }
             }
             Step::LookTop { id, count, count_plus, pick, rest, when } => {
@@ -442,7 +451,7 @@ impl State {
                 TrigMode::Normal => {}
             },
             Step::AddThisToHand => {
-                if self.cards[src as usize].area == Area::Revealed {
+                if matches!(self.cards[src as usize].area, Area::Revealed | Area::Trash) {
                     self.put(src, Area::Hand);
                 }
             }
@@ -654,7 +663,7 @@ impl State {
         match to {
             Dest::Hand => {
                 if !chosen.is_empty() {
-                    self.players[ctrl as usize].deck_to_hand_by.push(self.cards[src as usize].def.name.as_str());
+                    self.players[ctrl as usize].deck_to_hand_by.push(self.cards[src as usize].def);
                 }
                 for &c in chosen {
                     self.put(c, Area::Hand);
@@ -1156,7 +1165,7 @@ impl State {
                         // 公開して、数が同じなら手札に加える。違えば山札の上に戻す（そのまま）。
                         if self.cards[top as usize].def.req == *index {
                             self.put(top, Area::Hand);
-                            self.players[ctrl as usize].deck_to_hand_by.push(self.cards[src as usize].def.name.as_str());
+                            self.players[ctrl as usize].deck_to_hand_by.push(self.cards[src as usize].def);
                         }
                     }
                 }

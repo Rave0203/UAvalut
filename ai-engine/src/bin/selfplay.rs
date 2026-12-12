@@ -2,6 +2,7 @@
 //!
 //! 使い方: `cargo run --release --bin selfplay -- 10000`（試合数。省略すると1000）
 //! `--log ファイル名` を付けると、1試合1行のJSONで対戦ログを書き出す。
+//! `--decks purple_hanekawa,yellow_nadeko` のように書くと、デッキ1・デッキ2を選べる（省略すると緑ウマ娘と黄ウマ娘）。
 //! `--agents npc,random` のように書くと、デッキ1・デッキ2の手の選び方を決める（random、npc、npc2・npc3（前の版のNPC）。省略すると両方 random）。
 
 use std::io::Write;
@@ -34,8 +35,13 @@ fn main() {
     let mut log_out = log_path.map(|p| {
         std::io::BufWriter::new(std::fs::File::create(p).unwrap_or_else(|e| panic!("{p} を作れません: {e}")))
     });
-    let decks = ua_engine::db::decks();
-    let names = [decks[0].0.as_str(), decks[1].0.as_str()];
+    let deck_names: Vec<String> = args
+        .iter()
+        .position(|a| a == "--decks")
+        .and_then(|i| args.get(i + 1))
+        .map_or(ua_engine::db::DEFAULT_PAIR.map(String::from).to_vec(), |v| v.split(',').map(String::from).collect());
+    let decks = [ua_engine::db::deck(&deck_names[0]), ua_engine::db::deck(&deck_names[1])];
+    let names = [deck_names[0].as_str(), deck_names[1].as_str()];
     let mut coverage: std::collections::BTreeMap<String, u64> = Default::default();
     let mut wins = [0u64; 2];
     let mut reasons = [0u64; 3];
@@ -45,7 +51,7 @@ fn main() {
         // 行動を選ぶための乱数は、試合の乱数（山札のシャッフル）とは別の種にする。
         let mut agents = [make(&agent_names[0], seed ^ 0xA5A5_5A5A), make(&agent_names[1], seed ^ 0x5A5A_A5A5)];
         let first = (seed % 2) as u8;
-        let mut s = State::new_game([&decks[0].1, &decks[1].1], first, Config::default(), seed);
+        let mut s = State::new_game([&decks[0], &decks[1]], first, Config::default(), seed);
         let mut rec = log_out.as_ref().map(|_| {
             let agents = [agents[0].name(), agents[1].name()];
             Recorder::new(&s, seed, [names[0].to_string(), names[1].to_string()], agents)
