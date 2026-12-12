@@ -61,8 +61,56 @@ impl Agent for RandomAgent {
 #[derive(Default)]
 pub struct RuleAgent;
 
-/// エナジーをこの数までそろえる（2デッキとも必要エナジーの最大は4）。
+/// エナジーの目標を決めていないデッキの目標（ウマ娘の2デッキは必要エナジーの最大が4）。
 const ENERGY_GOAL: u32 = 4;
+
+/// デッキごとのエナジーの目標。序盤は `early` までそろえ、自分の `from_turn` 回目のターンから `last` を目指す。
+/// 最終の目標だけを早く目指すと、序盤にキャラを出して打点を作るのが遅れる（ユーザー回答 2026-12-12）。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EnergyPlan {
+    pub early: u32,
+    pub last: u32,
+    pub from_turn: u32,
+}
+
+/// data/decks.json のデッキ名ごとの目標。ここにないデッキは `ENERGY_GOAL` のまま。
+const PLANS: &[(&str, EnergyPlan)] = &[("yellow_nadeko", EnergyPlan { early: 4, last: 6, from_turn: 6 })];
+
+/// 実験用に、環境変数 `UA_ENERGY_PLAN`（例: `yellow_nadeko=4,6,5;purple_hanekawa=4,5,4`）で目標を上書きできる。
+fn plan_overrides() -> &'static Vec<(String, EnergyPlan)> {
+    static O: std::sync::OnceLock<Vec<(String, EnergyPlan)>> = std::sync::OnceLock::new();
+    O.get_or_init(|| {
+        let Ok(text) = std::env::var("UA_ENERGY_PLAN") else { return Vec::new() };
+        text.split(';')
+            .filter_map(|item| {
+                let (name, nums) = item.split_once('=')?;
+                let n: Vec<u32> = nums.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                (n.len() == 3).then(|| (name.trim().to_string(), EnergyPlan { early: n[0], last: n[1], from_turn: n[2] }))
+            })
+            .collect()
+    })
+}
+
+/// そのデッキのエナジーの目標の決め方。
+pub fn energy_plan(deck: Option<&str>) -> EnergyPlan {
+    let default = EnergyPlan { early: ENERGY_GOAL, last: ENERGY_GOAL, from_turn: 0 };
+    let Some(deck) = deck else { return default };
+    if let Some((_, p)) = plan_overrides().iter().find(|(n, _)| n == deck) {
+        return *p;
+    }
+    PLANS.iter().find(|(n, _)| *n == deck).map_or(default, |(_, p)| *p)
+}
+
+/// `me` が今目指すエナジーの数。
+fn energy_goal(s: &State, me: u8) -> u32 {
+    let pl = &s.players[me as usize];
+    let plan = energy_plan(pl.deck_key);
+    if pl.turns >= plan.from_turn {
+        plan.last
+    } else {
+        plan.early
+    }
+}
 
 /// 前の版のNPC。`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3。
 pub struct LegacyAgent(pub u8);
@@ -98,6 +146,54 @@ impl Agent for RuleAgent {
 }
 
 /// 手札や山札のカードの「残しておきたさ」。捨てるときは低いものから捨てる。
+/// 効果の処理 `id` で選んだ枚数1枚につき、相手のキャラのBPを下げる処理を探す（5レイド一護、5レイドブラック羽川）。
+/// 見つかれば（1枚あたりの下げ幅, 下げる相手を前の処理で選んでいればその処理の id）。
+fn per_card_bp_down(steps: &'static [Step], id: &str) -> Option<(i32, Option<&'static str>)> {
+    for st in steps {
+        let found = match st {
+            Step::ActOn { target, acts, .. } => acts.iter().find_map(|a| match a {
+                Act::Bp { amount, per_step: Some(p) } if p == id && *amount < 0 => Some((-*amount, target.from_step.as_deref())),
+                _ => None,
+            }),
+            Step::May { steps, .. } | Step::Group { steps, .. } | Step::MayPayAp { steps, .. } => per_card_bp_down(steps, id),
+            Step::Choose { options, .. } => options.iter().find_map(|o| per_card_bp_down(&o.steps, id)),
+            _ => None,
+        };
+        if found.is_some() {
+            return found;
+        }
+    }
+    None
+}
+
+/// 「場外のカードをリムーブする」「手札を場外に置く」枚数に比例してBPを下げる効果で、何枚選ぶか。
+/// 相手のキャラ1枚をBP0以下にして退場させられる枚数（`limit` 枚まで）。退場させられなければ None。
+fn cards_to_ko(s: &State, me: u8, ctx: usize, id: &str, limit: usize) -> Option<usize> {
+    let src = s.ctxs.get(ctx)?.source;
+    let def = s.cards[src as usize].def;
+    let (per, from) = def.abilities.iter().find_map(|ab| per_card_bp_down(&ab.steps, id))?;
+    let need = |c: CardId| -> usize { (s.bp(c).max(0) as usize).div_ceil(per as usize) };
+    match from {
+        // 下げる相手は、もう選んである（5レイドブラック羽川）。
+        Some(tid) => {
+            let t = *s.ctxs[ctx].results.iter().rev().find(|r| r.id == tid)?.picked.first()?;
+            let n = need(t);
+            (s.on_field(t) && n <= limit).then_some(n)
+        }
+        // 下げる相手はこのあと選ぶ（5レイド一護）。退場させられる中で、一番厄介なキャラに足りる枚数。
+        None => s.players[1 - me as usize]
+            .front
+            .iter()
+            .copied()
+            .filter(|&c| need(c) <= limit)
+            .max_by(|&a, &b| {
+                let w = |c: CardId| eval::lingering(s, c) + s.bp(c) as f32 / 1000.0;
+                w(a).total_cmp(&w(b))
+            })
+            .map(need),
+    }
+}
+
 fn keep_value(s: &State, id: CardId) -> i32 {
     let def = s.cards[id as usize].def;
     let mut v = def.req as i32 * 10 + def.bp.unwrap_or(0) as i32 / 1000;
@@ -106,6 +202,10 @@ fn keep_value(s: &State, id: CardId) -> i32 {
     }
     if def.card_type == CardType::Event {
         v += 15;
+    }
+    // フィールドはBPを持たないが、エナジーになり、退場時などの効果がデッキの軸になる（撫子の蛇切縄・ご神体）。
+    if def.card_type == CardType::Field {
+        v += 30;
     }
     v
 }
@@ -184,7 +284,7 @@ impl RuleAgent {
         let color = Self::color(st, me);
         let mine: i32 = pl.front.iter().map(|&c| 50 + st.bp(c) / 100).sum();
         let theirs: i32 = opp.front.iter().map(|&c| if st.cards[c as usize].rested { 10 } else { 50 + st.bp(c) / 100 }).sum();
-        let energy = st.energy(me, color).min(ENERGY_GOAL) as i32 * 40;
+        let energy = st.energy(me, color).min(energy_goal(st, me)) as i32 * 40;
         mine + energy + pl.hand.len() as i32 * 8 - theirs
     }
 
@@ -293,7 +393,7 @@ impl RuleAgent {
             // 同じ点数なら、動かす枚数の少ないほうを選ぶ。
             v -= 1;
         }
-        if front_n > LINE_MAX || energy_n > LINE_MAX || energy < before.min(ENERGY_GOAL as i32) {
+        if front_n > LINE_MAX || energy_n > LINE_MAX || energy < before.min(energy_goal(s, me) as i32) {
             return None;
         }
         Some(v)
@@ -510,7 +610,7 @@ impl RuleAgent {
                     OptionFor::PlaceLine { raid_onto, .. } if !raid_onto.is_empty() => 2,
                     OptionFor::PlaceLine { .. } => {
                         let color = Self::color(s, me);
-                        if pl.energy.len() < LINE_MAX && s.energy(me, color) < ENERGY_GOAL {
+                        if pl.energy.len() < LINE_MAX && s.energy(me, color) < energy_goal(s, me) {
                             1
                         } else {
                             0
@@ -704,7 +804,7 @@ impl RuleAgent {
 
     fn value(st: &State, me: u8) -> f32 {
         let w = Weights { life_curve: level() >= 4, ..Weights::default() };
-        eval::score(st, me, &w, ENERGY_GOAL)
+        eval::score(st, me, &w, energy_goal(st, me))
     }
 
     /// メインフェイズの手を先読みで選ぶ。戻り値は（このメインフェイズを終えたときの点数, 最初の1手）。
@@ -828,7 +928,7 @@ impl RuleAgent {
                     return -1;
                 }
                 match line {
-                    Line::Energy if energy < ENERGY_GOAL => 50 + def.gen.unwrap_or(0) as i32 * 10 - def.bp.unwrap_or(0) as i32 / 1000,
+                    Line::Energy if energy < energy_goal(s, me) => 50 + def.gen.unwrap_or(0) as i32 * 10 - def.bp.unwrap_or(0) as i32 / 1000,
                     Line::Energy => -1,
                     Line::Front => 40 + def.bp.unwrap_or(0) as i32 / 500,
                 }
@@ -912,7 +1012,19 @@ impl RuleAgent {
                     _ => rest.first().map(|&card| Action::Select { card }),
                 }
             }
-            SelectFor::ActOn { acts, .. } => {
+            SelectFor::ActOn { acts, ctx, .. } => {
+                // BPを下げる効果で、相手のキャラが退場するなら（BP0以下になるなら）その中で一番厄介なキャラを優先する。
+                let bp_down: i32 = acts
+                    .iter()
+                    .map(|a| match a {
+                        Act::Bp { amount, per_step: None } => *amount,
+                        Act::Bp { amount, per_step: Some(p) } => {
+                            let k = s.ctxs.get(*ctx).and_then(|x| x.results.iter().rev().find(|r| r.id == p)).map_or(0, |r| r.picked.len());
+                            amount * k as i32
+                        }
+                        _ => 0,
+                    })
+                    .sum();
                 let opp_side = rest.first().is_some_and(|&c| s.cards[c as usize].owner != me);
                 let good_for_target = acts.iter().all(|a| matches!(a, Act::Activate | Act::Bp { .. } | Act::Grant { .. }));
                 if opp_side && level() >= 4 && chosen.is_empty() && LOOKAHEAD.with(|l| l.get()) == 0 {
@@ -940,6 +1052,15 @@ impl RuleAgent {
                         Some((_, None)) => Some(Action::DoneSelecting),
                         None => take(by(&|c| s.bp(c))),
                     }
+                } else if opp_side && bp_down < 0 {
+                    // 退場させられるキャラ（厄介な順）を優先し、なければBPの高いものから。
+                    take(by(&|c| {
+                        if s.bp(c) + bp_down <= 0 {
+                            1_000_000 + (eval::lingering(s, c) * 1000.0) as i32 + s.bp(c)
+                        } else {
+                            s.bp(c)
+                        }
+                    }))
                 } else if opp_side {
                     // 相手のキャラには、BPの高いものから。
                     take(by(&|c| s.bp(c)))
@@ -962,8 +1083,28 @@ impl RuleAgent {
             SelectFor::Transfer { .. } => take(rest.first().copied()),
             // 山札の上に戻す順番: 残したいカードほど後に選ぶ（最後に選んだカードが一番上）。
             SelectFor::LookOrder { .. } => take(by(&|c| -keep_value(s, c))),
-            SelectFor::ToRemoved { .. } => {
-                if done {
+            SelectFor::ToRemoved { ctx, id } => {
+                // BPを下げて退場させられるなら、その枚数だけリムーブする（5レイド一護）。
+                let want = id.and_then(|id| cards_to_ko(s, me, *ctx, id, max as usize)).unwrap_or(0);
+                if done && chosen.len() >= want {
+                    return Some(Action::DoneSelecting);
+                }
+                take(by(&|c| -keep_value(s, c)))
+            }
+            SelectFor::Fetch { ctx, id, to: crate::card::Dest::Trash }
+                if cands.iter().all(|&c| s.cards[c as usize].area == Area::Hand) =>
+            {
+                // 手札を場外に置く枚数に比例してBPを下げる（5レイドブラック羽川）。手札2枚まで（レイド状態のキャラなら3枚まで）で退場させられるなら置く。
+                let want = id
+                    .and_then(|id| {
+                        let n = cards_to_ko(s, me, *ctx, id, max as usize)?;
+                        let src = s.ctxs[*ctx].source;
+                        let t = s.ctxs[*ctx].results.iter().flat_map(|r| r.picked.iter()).copied().find(|&c| s.cards[c as usize].owner != me && c != src);
+                        let cap = if t.is_some_and(|t| s.is_raided(t)) { 3 } else { 2 };
+                        (n <= cap).then_some(n)
+                    })
+                    .unwrap_or(0);
+                if done && chosen.len() >= want {
                     return Some(Action::DoneSelecting);
                 }
                 take(by(&|c| -keep_value(s, c)))

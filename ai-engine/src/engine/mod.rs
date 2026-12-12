@@ -116,6 +116,8 @@ pub struct Player {
     pub attack_started: bool,
     /// このターンに、山札のカードを効果で手札に加えたカード。
     pub deck_to_hand_by: Vec<&'static Card>,
+    /// data/decks.json のどのデッキか（同じ50枚のデッキがあれば、その名前）。NPCがデッキごとの考え方を選ぶのに使う。
+    pub deck_key: Option<&'static str>,
 }
 
 /// 【レイド】トリガーの使い方。
@@ -488,6 +490,7 @@ impl State {
     pub fn new_game(decks: [&[String]; 2], first: u8, config: Config, seed: u64) -> State {
         let mut s = State::empty(crate::db::card_db(), config, seed);
         for (p, deck) in decks.iter().enumerate() {
+            s.players[p].deck_key = crate::db::deck_key(deck);
             for no in deck.iter() {
                 s.add_card(no, p as u8, Area::Deck);
             }

@@ -14,6 +14,7 @@ const RUK083: &str = "UA01DC/BLC-4-083"; // 2ルキア
 const REN049: &str = "EX15BT/BLC-4-049"; // 2恋次
 const RUK054: &str = "EX15BT/BLC-4-054"; // 3ルキア
 const ICH082: &str = "UA01DC/BLC-4-082"; // 3一護
+const ICH041: &str = "UA08BT/BLC-1-041"; // 5レイド一護
 const REN047: &str = "UA08BT/BLC-1-047"; // 4レイド恋次（BLC-1-047）
 const REN050: &str = "EX15BT/BLC-4-050"; // 4レイド恋次（BLC-4-050）
 // グレンラガン 赤
@@ -275,6 +276,34 @@ fn a17_gurren_lagann_can_stay_by_trashing_a_face_down_card() {
 }
 
 #[test]
+fn bp_zero_ko_beats_the_gurren_lagann_replacement() {
+    // 5レイド一護でBPを0にすると、グレンラガンは「代わりに裏向きのカードを場外へ」を使えずに退場する（Q94。代わりの処理はBP500以上のときだけ）。
+    let mut t = T::new();
+    t.add_n(ICH082, 0, Area::Energy, 3); // 紫6
+    let base = t.add(ICH082, 0, Area::Front);
+    let ich = t.add(ICH041, 0, Area::Hand);
+    t.add_n(KAM042, 0, Area::Deck, 3);
+    let trash = t.add_n(KAM042, 0, Area::Trash, 8);
+    let gl = t.add(GL, 1, Area::Front);
+    let b = t.add(KAM042, 1, Area::Stack);
+    t.s.put_under(gl, b, false);
+    let fd = t.add(GUREN, 1, Area::Stack);
+    t.s.put_under(gl, fd, true);
+    assert_eq!(t.s.bp(gl), 5000);
+    t.start(Phase::Main);
+    t.go(Action::Raid { card: ich, onto: base });
+    // 山札の上2枚を場外へ置いたあと、場外の10枚をリムーブエリアへ。
+    let all: Vec<CardId> = t.s.players[0].trash.clone();
+    assert_eq!(all.len(), 10);
+    assert!(trash.iter().all(|c| all.contains(c)));
+    t.pick(&all);
+    t.pick(&[gl]);
+    t.settle();
+    assert_eq!(t.area(gl), Area::Trash, "BP0なので退場する");
+    assert_eq!(t.area(fd), Area::Trash, "下の裏向きのカードも一緒に場外へ");
+}
+
+#[test]
 fn a17_opponent_face_down_cards_show_only_their_count() {
     let mut t = T::new();
     let gl = t.add(GL, 1, Area::Front);
@@ -312,7 +341,11 @@ fn a18_renji_needs_four_cards_to_remove() {
         if trash >= 4 {
             t.pick(&[target]);
         }
-        assert_eq!(t.s.bp(target), expected, "場外 {trash} 枚");
+        if expected > 0 {
+            assert_eq!(t.s.bp(target), expected, "場外 {trash} 枚");
+        } else {
+            assert_eq!(t.area(target), Area::Trash, "場外 {trash} 枚: BPが0以下になって退場する（Q94）");
+        }
     }
 }
 
@@ -836,4 +869,21 @@ fn every_new_deck_plays_npc_games() {
             }
         }
     }
+}
+
+// ---------- デッキごとのエナジーの目標 ----------
+
+#[test]
+fn games_know_their_decks_and_energy_plans() {
+    let nad = ua_engine::db::deck("yellow_nadeko");
+    let mut shuffled = nad.clone();
+    shuffled.reverse();
+    assert_eq!(ua_engine::db::deck_key(&shuffled), Some("yellow_nadeko"), "並び順が違っても同じデッキ");
+    let s = State::new_game([&nad, &ua_engine::db::deck("purple_hanekawa")], 0, Config::default(), 1);
+    assert_eq!(s.players[0].deck_key, Some("yellow_nadeko"));
+    assert_eq!(s.players[1].deck_key, Some("purple_hanekawa"));
+    let plan = ua_engine::agent::energy_plan(Some("yellow_nadeko"));
+    assert_eq!((plan.early, plan.last), (4, 6), "撫子は序盤4、最終6");
+    let other = ua_engine::agent::energy_plan(Some("purple_hanekawa"));
+    assert_eq!((other.early, other.last), (4, 4));
 }

@@ -29,6 +29,10 @@ impl State {
             if !matches!(self.decision, Decision::None) {
                 return;
             }
+            // BPが0以下になったキャラは退場する（Q94）。効果を1つ処理し終えたところで確かめる。
+            if self.tasks.last().is_none_or(Task::is_flow) && self.ko_zero_bp() {
+                continue;
+            }
             // 発動した効果は、いま処理している効果が終わってから処理する。
             if !self.pending.is_empty() && self.tasks.last().is_none_or(Task::is_flow) {
                 self.resolve_pending();
@@ -39,6 +43,22 @@ impl State {
                 None => return,
             }
         }
+    }
+
+    /// 場のキャラでBPが0以下のものをすべて退場させる。1枚でも退場させたら true。
+    fn ko_zero_bp(&mut self) -> bool {
+        let mut zero = Vec::new();
+        for p in &self.players {
+            for &c in p.front.iter().chain(&p.energy) {
+                if self.cards[c as usize].def.card_type != CardType::Field && self.bp(c) <= 0 {
+                    zero.push(c);
+                }
+            }
+        }
+        for &c in &zero {
+            self.ko(c);
+        }
+        !zero.is_empty()
     }
 
     fn new_ctx(&mut self, controller: u8, source: CardId, event_card: Option<CardId>, by_char: bool, mode: TrigMode) -> usize {
