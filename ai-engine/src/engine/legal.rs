@@ -1,7 +1,7 @@
 //! いま選べる行動の一覧。
 
 use super::*;
-use crate::card::{CardType, Cost, Event, TriggerKind};
+use crate::card::{CardType, Cost, Event, Keyword, PlayerEffect, TriggerKind, Zone};
 
 impl State {
     /// いま選べる行動の一覧。試合が終わっていれば空。
@@ -24,9 +24,23 @@ impl State {
             }
             Decision::Main { player } => self.main_actions(*player, &mut v),
             Decision::Attack { player } => {
-                for &c in &self.players[*player as usize].front {
-                    if !self.cards[c as usize].rested {
+                let p = &self.players[*player as usize];
+                let limit = p.effects.iter().find_map(|e| if let PlayerEffect::AttackLimit { count } = e { Some(*count) } else { None });
+                if limit.is_none_or(|l| (p.attacked.len() as u8) < l) {
+                    let opp_front = &self.players[1 - *player as usize].front;
+                    for &c in p.front.iter().chain(&p.energy) {
+                        let inst = &self.cards[c as usize];
+                        if inst.rested || inst.def.card_type != CardType::Character {
+                            continue;
+                        }
+                        // エナジーLからは、エナジーLからアタックできるキャラだけ（3ヨーコ）。
+                        if inst.area == Area::Energy && !self.has_keyword(c, Keyword::AttackFromEnergy) {
+                            continue;
+                        }
                         v.push(Action::Attack { card: c });
+                        if self.has_keyword(c, Keyword::Snipe) {
+                            v.extend(opp_front.iter().map(|&target| Action::Snipe { card: c, target }));
+                        }
                     }
                 }
                 v.push(Action::EndAttack);
@@ -97,7 +111,7 @@ impl State {
     fn targets_ready(&self, player: u8, source: CardId, by_char: bool, steps: &[Step]) -> bool {
         for step in steps {
             if let Step::ActOn { target, .. } = step {
-                if target.this || target.event_card || target.all || target.min.unwrap_or(1) == 0 {
+                if target.this || target.event_card || target.all || target.from_step.is_some() || target.min.unwrap_or(1) == 0 {
                     continue;
                 }
                 return !self.candidates(player, source, by_char, target).is_empty();
@@ -117,17 +131,24 @@ impl State {
                 }
                 seen.push(def.no.as_str());
             }
-            if self.ap_cost(c) > p.ap_active || !self.meets_req(player, def) {
+            if !self.can_pay_req(player, c) {
+                continue;
+            }
+            if def.card_type == CardType::Character && self.ap_cost_for(c, true) <= p.ap_active {
+                for onto in self.raid_targets(player, c) {
+                    v.push(Action::Raid { card: c, onto });
+                }
+            }
+            if self.ap_cost(c) > p.ap_active {
                 continue;
             }
             match def.card_type {
                 CardType::Character => {
                     v.push(Action::Play { card: c, line: Line::Front });
                     v.push(Action::Play { card: c, line: Line::Energy });
-                    for onto in self.raid_targets(player, c) {
-                        v.push(Action::Raid { card: c, onto });
-                    }
                 }
+                // フィールドはエナジーLにだけ出せる（A16、Q1059）。
+                CardType::Field => v.push(Action::Play { card: c, line: Line::Energy }),
                 CardType::Event => {
                     if def.use_condition.as_ref().is_some_and(|cond| !self.cond(cond, player, c)) {
                         continue;
@@ -143,16 +164,42 @@ impl State {
                 }
             }
         }
-        for &c in p.front.iter().chain(&p.energy) {
+        for &c in p.front.iter().chain(&p.energy).chain(&p.trash) {
+            let in_trash = self.cards[c as usize].area == Area::Trash;
+            let def = self.cards[c as usize].def;
             for (i, ab) in self.activate_abilities(c).enumerate() {
+                // 場外で使う【起動メイン】は場外にあるときだけ、それ以外は場にあるときだけ。
+                if (ab.when.zone == Some(Zone::Trash)) != in_trash {
+                    continue;
+                }
                 if ab.raid_only && !self.is_raided(c) {
+                    continue;
+                }
+                match ab.when.zone {
+                    Some(Zone::Front) if self.cards[c as usize].area != Area::Front => continue,
+                    Some(Zone::Energy) if self.cards[c as usize].area != Area::Energy => continue,
+                    _ => {}
+                }
+                if let Some(l) = &ab.limit {
+                    if l.once_per_turn && self.once_per_card.contains(&(c, ab.id.as_str())) {
+                        continue;
+                    }
+                    if l.once_per_turn_by_name && self.once_by_name.contains(&(player, def.name.as_str(), ab.id.as_str())) {
+                        continue;
+                    }
+                }
+                if ab.condition.as_ref().is_some_and(|cond| !self.cond(cond, player, c)) {
                     continue;
                 }
                 let payable = ab.when.costs.iter().all(|cost| match cost {
                     Cost::RestSelf => !self.cards[c as usize].rested,
-                    Cost::Discard { count } => p.hand.len() >= *count as usize,
+                    Cost::Discard { count, filter } => {
+                        p.hand.iter().filter(|&&h| self.matches(h, filter)).count() >= *count as usize
+                    }
+                    Cost::PayAp { amount } => p.ap_active >= *amount,
                 });
-                if payable && self.targets_ready(player, c, true, &ab.steps) {
+                let by_char = def.card_type == CardType::Character;
+                if payable && self.targets_ready(player, c, by_char, &ab.steps) {
                     v.push(Action::Activate { card: c, ability: i as u8 });
                 }
             }

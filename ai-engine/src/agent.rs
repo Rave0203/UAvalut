@@ -246,7 +246,7 @@ impl RuleAgent {
                         for a in acts {
                             match a {
                                 // 自分のBPアップやブロックされない効果は、これからアタックするときだけ活きる。
-                                Act::Bp { amount } if target.this && to == Line::Front && pre => v += amount / 100,
+                                Act::Bp { amount, .. } if target.this && to == Line::Front && pre => v += amount / 100,
                                 Act::Grant { .. } if target.this && to == Line::Front && pre => v += 20,
                                 Act::Rest if target.side == Some(Side::Opp) && opp_active_front => v += 30,
                                 _ => {}
@@ -371,7 +371,8 @@ impl RuleAgent {
             match c {
                 Cost::RestSelf if s.cards[card as usize].area == Area::Front => cost += Self::front_value(s, card),
                 Cost::RestSelf => {}
-                Cost::Discard { count } => {
+                Cost::PayAp { .. } => return -1,
+                Cost::Discard { count, .. } => {
                     // 捨てたあとも手札が残るときだけ使う。
                     if pl.hand.len() <= *count as usize {
                         return -1;
@@ -475,7 +476,7 @@ impl RuleAgent {
                 Self::select(s, me, cands, chosen, *min, *max, purpose)
             }
             Decision::YesNo { purpose, .. } => Some(match purpose {
-                YesNoFor::May { .. } => Action::Yes,
+                YesNoFor::May { .. } | YesNoFor::PayAp { .. } | YesNoFor::ReplaceLeave { .. } => Action::Yes,
                 YesNoFor::RaidToFront { .. } => {
                     if pl.front.len() < LINE_MAX {
                         Action::Yes
@@ -487,7 +488,26 @@ impl RuleAgent {
             Decision::Choice { n, purpose, .. } => Some(Action::ChooseOption {
                 index: match purpose {
                     OptionFor::Instead { .. } => 1,
-                    OptionFor::ActivateAp { .. } => n - 1,
+                    OptionFor::ActivateAp { .. } | OptionFor::Mill { .. } => n - 1,
+                    // 2つまで選べるなら両方、1つなら上の選択肢。
+                    OptionFor::Choose { sets, .. } => {
+                        if sets.last().is_some_and(|x| x.len() > 1) {
+                            n - 1
+                        } else {
+                            0
+                        }
+                    }
+                    // 山札に一番多く残っている必要エナジーを指定する（見えているカードを除いた残りから数える）。
+                    OptionFor::Declare { .. } => Self::likely_req(s, me),
+                    // 登場させられるなら、レイドを優先し、なければフロントLに出す。
+                    OptionFor::RevealPlay { raid_onto, .. } => {
+                        if raid_onto.is_empty() {
+                            1
+                        } else {
+                            3
+                        }
+                    }
+                    OptionFor::PlaceLine { raid_onto, .. } if !raid_onto.is_empty() => 2,
                     OptionFor::PlaceLine { .. } => {
                         let color = Self::color(s, me);
                         if pl.energy.len() < LINE_MAX && s.energy(me, color) < ENERGY_GOAL {
@@ -818,6 +838,17 @@ impl RuleAgent {
         }
     }
 
+    /// 山札に残っていそうな必要エナジーのうち、一番多いもの（自分に見えないカードから数える）。
+    fn likely_req(s: &State, me: u8) -> u8 {
+        let mut count = [0u32; 16];
+        for c in s.cards.iter().filter(|c| c.owner == me) {
+            if matches!(c.area, crate::engine::Area::Deck | crate::engine::Area::Life) {
+                count[(c.def.req as usize).min(15)] += 1;
+            }
+        }
+        (0..16).max_by_key(|&i| count[i]).unwrap_or(0) as u8
+    }
+
     fn select(
         s: &State,
         me: u8,
@@ -928,13 +959,27 @@ impl RuleAgent {
                     take(by(&|c| -s.bp(c)))
                 }
             }
-            SelectFor::LookPick { .. } | SelectFor::PlayFromHand { .. } => {
+            SelectFor::Transfer { .. } => take(rest.first().copied()),
+            // 山札の上に戻す順番: 残したいカードほど後に選ぶ（最後に選んだカードが一番上）。
+            SelectFor::LookOrder { .. } => take(by(&|c| -keep_value(s, c))),
+            SelectFor::ToRemoved { .. } => {
+                if done {
+                    return Some(Action::DoneSelecting);
+                }
+                take(by(&|c| -keep_value(s, c)))
+            }
+            SelectFor::LookPick { .. } | SelectFor::PlayFromHand { .. } | SelectFor::Fetch { .. } => {
                 if !chosen.is_empty() && done {
                     return Some(Action::DoneSelecting);
                 }
                 take(by(&|c| keep_value(s, c)))
             }
-            SelectFor::Discard | SelectFor::HandLimit | SelectFor::ActivateDiscard { .. } => {
+            SelectFor::Discard
+            | SelectFor::HandLimit
+            | SelectFor::ActivateDiscard { .. }
+            | SelectFor::HandToTop { .. }
+            | SelectFor::ProtectCost
+            | SelectFor::DiscardRecord { .. } => {
                 take(by(&|c| -keep_value(s, c)))
             }
             SelectFor::MassMove => {

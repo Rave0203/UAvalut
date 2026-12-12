@@ -32,6 +32,15 @@ pub struct Card {
     /// 印刷された発生エナジーの数（条件付きの+分は含めない）。
     pub gen: Option<u8>,
     pub raid: Option<RaidSpec>,
+    /// 別の名前としても扱う（〈羽川 翼〉としても扱う。A19）。
+    #[serde(default)]
+    pub aliases: Vec<String>,
+    /// 全ての場所でイベントカードとしても扱う（パック。A20）。
+    #[serde(default)]
+    pub also_event: bool,
+    /// 特徴（［大グレン団］など）。
+    #[serde(default)]
+    pub traits: Vec<String>,
     pub use_condition: Option<Condition>,
     pub abilities: Vec<Ability>,
     pub trigger: Trigger,
@@ -42,6 +51,8 @@ pub struct Card {
 pub enum CardType {
     Character,
     Event,
+    /// フィールド。エナジーLにレストで登場し、キャラとしては扱わない（A16）。
+    Field,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, serde::Serialize)]
@@ -56,9 +67,26 @@ pub enum Color {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub struct RaidSpec {
     /// 重ねる先のカード名。
     pub onto: String,
+    /// ほかにも重ねられる名前（〈シモン〉/〈カミナ〉）。
+    #[serde(default)]
+    pub also_onto: Vec<String>,
+    /// 自分の場かレイド元に、この名前がすべてあるときだけレイドできる（グレンラガン）。
+    #[serde(default)]
+    pub needs_all: Vec<String>,
+    /// この名前のレイド状態のキャラの一番上を裏向きでレイド元の下に置き、そのレイド元にもレイドできる（Q2396）。
+    #[serde(default)]
+    pub flip_onto: Vec<String>,
+}
+
+impl RaidSpec {
+    /// `name` に重ねられるか。
+    pub fn can_onto(&self, name: &str) -> bool {
+        self.onto == name || self.also_onto.iter().any(|n| n == name)
+    }
 }
 
 /// 効果1つ。
@@ -109,6 +137,12 @@ pub enum Event {
     ActivateMain,
     Continuous,
     EventUse,
+    /// 場を離れた時（退場以外も含む）。
+    OnLeave,
+    /// このキャラがアタックしてバトルに勝利した時（A23）。
+    OnBattleWin,
+    /// このキャラのアタック終了時（A24）。
+    OnAttackEnd,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -124,13 +158,21 @@ pub enum Zone {
     Hand,
     Front,
     Energy,
+    /// 場外（【起動メイン】【場外にある場合】）。
+    Trash,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields, tag = "cost", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Cost {
     RestSelf,
-    Discard { count: u8 },
+    Discard {
+        count: u8,
+        #[serde(default)]
+        filter: Filter,
+    },
+    /// APを払う。
+    PayAp { amount: u8 },
 }
 
 #[derive(Debug, Deserialize)]
@@ -139,6 +181,9 @@ pub struct Limit {
     /// 同じ名前のカード全体で1ターン1回。
     #[serde(default)]
     pub once_per_turn_by_name: bool,
+    /// 【ターン1】（カード1枚ごとに1ターン1回）。
+    #[serde(default)]
+    pub once_per_turn: bool,
 }
 
 /// 条件。
@@ -146,10 +191,45 @@ pub struct Limit {
 #[serde(deny_unknown_fields, tag = "type", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Condition {
     All { of: Vec<Condition> },
+    Any { of: Vec<Condition> },
+    Not { cond: Box<Condition> },
     SelfInZone { zone: Line },
     SelfActive,
     MyTurn,
-    OwnFieldHasName { name: String },
+    /// 自分の場に `name` がある。`line` があればそのラインだけ。`includeUnder` ならレイド元も見る。
+    #[serde(rename_all = "camelCase")]
+    OwnFieldHasName {
+        name: String,
+        line: Option<Line>,
+        #[serde(default)]
+        include_under: bool,
+    },
+    /// 自分の場外のイベントカード（パックを含む）が `count` 枚以上。
+    EventsInTrashAtLeast { count: u8 },
+    /// このターンに自分がイベントカードを使った（パックを手札から出したときも含む）。
+    UsedEventThisTurn,
+    /// このターンに自分の `color` のカードの効果でAPを払った。
+    PaidApByEffect { color: Color },
+    /// このターンに自分のキャラがレイドした。
+    RaidedThisTurn,
+    /// このターンに自分の `name` が退場した。
+    KoThisTurn { name: String },
+    /// このカードの下に裏向きのカードがある（場を離れたあとは、離れる直前の状態）。
+    SelfHasFaceDown,
+    /// 効果のきっかけになったカード（レイドしたキャラ）の下に裏向きのカードがある。
+    EventCardHasFaceDown,
+    /// このキャラは自分の効果で登場した。
+    SelfPlayedByEffect,
+    /// 自分の場（フロントLとエナジーL）にカードが1枚もない。
+    OwnFieldEmpty,
+    /// 自分のフロントLに `name` 以外のキャラがいない。
+    OwnFrontOnlyName { name: String },
+    /// 自分のリムーブエリアに `name` がある。
+    RemovedHasName { name: String },
+    /// このターンに、ほかの `name` をAPを払わずに手札から使った。
+    UsedFromHandWithoutAp { name: String },
+    /// このターンに自分の `name` の効果で山札のカードを手札に加えた。
+    DeckToHandBy { name: String },
     OwnLifeAtMost { count: u8 },
     OppFrontRestedAtMost { count: u8 },
     #[serde(rename_all = "camelCase")]
@@ -169,6 +249,9 @@ pub struct StepIf {
     pub done: Option<bool>,
     /// 条件。
     pub cond: Option<Condition>,
+    /// その処理で選ばれなかった（場外などへ置いた）カードに、これに合うものがある。
+    #[serde(rename = "restAny")]
+    pub rest_any: Option<Filter>,
 }
 
 /// 処理1つ。
@@ -185,15 +268,23 @@ pub enum Step {
         #[serde(rename = "if")]
         when: Option<StepIf>,
     },
+    #[serde(rename_all = "camelCase")]
     LookTop {
         id: Option<String>,
         count: u8,
+        /// 見る枚数を増やす（自分の場の〈羽川 翼〉2枚につき1枚）。
+        count_plus: Option<CountPer>,
         pick: Pick,
+        /// 選ばなかったカードの行き先（省略すると山札の下）。
+        #[serde(default)]
+        rest: RestTo,
         #[serde(rename = "if")]
         when: Option<StepIf>,
     },
     #[serde(rename_all = "camelCase")]
     ActOn {
+        /// 選んだカードを、あとの処理（`target.fromStep`）で使うための名前。
+        id: Option<String>,
         target: Target,
         #[serde(rename = "do")]
         acts: Vec<Act>,
@@ -208,11 +299,18 @@ pub enum Step {
         when: Option<StepIf>,
     },
     MassMove,
+    #[serde(rename_all = "camelCase")]
     PlayFromHand {
         min: u8,
         max: u8,
         state: CardState,
         filter: Filter,
+        /// 「必要エナジーを満たし」と書かれている。
+        #[serde(default)]
+        req_met: bool,
+        /// レイドさせてもよい。
+        #[serde(default)]
+        allow_raid: bool,
     },
     May {
         id: String,
@@ -229,6 +327,130 @@ pub enum Step {
     },
     TriggerRaid,
     AddThisToHand,
+    /// 条件を満たすときだけ、まとめて行う。
+    Group {
+        #[serde(rename = "if")]
+        when: StepIf,
+        steps: Vec<Step>,
+    },
+    /// 山札の上から min〜max 枚を場外に置く（数を選ぶ）。
+    Mill { id: Option<String>, min: u8, max: u8 },
+    /// 手札や場外からカードを選んで、手札に加えるか登場させる。
+    Fetch {
+        id: Option<String>,
+        from: Vec<FromZone>,
+        filter: Filter,
+        min: u8,
+        max: u8,
+        to: Dest,
+        /// この処理で場外に置いたカードの中からだけ選ぶ。
+        #[serde(rename = "fromStep")]
+        from_step: Option<String>,
+    },
+    /// APを払ってもよい。払ったら steps を行う。
+    MayPayAp { id: String, amount: u8, steps: Vec<Step> },
+    /// 以下から1つ（max なら2つまで）選ぶ。選んだものは上から順に行う（A28）。
+    Choose {
+        options: Vec<ChoiceOption>,
+        #[serde(default = "one")]
+        max: u8,
+    },
+    /// 手札を count 枚、山札の上に置く。
+    HandToDeckTop { id: Option<String>, count: u8 },
+    /// 相手が自分の手札を count 枚場外に置く。
+    OppDiscard { count: u8 },
+    /// 場外のカードを min〜max 枚リムーブエリアに置く（max を省くと望む枚数）。
+    TrashToRemoved { id: Option<String>, min: u8, max: Option<u8>, filter: Option<Filter> },
+    /// 必要エナジーの数を1つ指定し、山札の上を1枚公開する。同じなら手札に加え、違えば山札の上に戻す（A30）。
+    DeclareReveal,
+    /// 山札の上を1枚公開して手札に加える。それが filter に合い必要エナジーを満たすなら、
+    /// 代わりにレストで登場させるかレイドさせてもよい。
+    RevealTopPlay { filter: Filter },
+    /// このターンのアタックフェイズ開始時に、APカードを count 枚アクティブにする。
+    AtAttackStartActivateAp { count: u8 },
+    /// このターン中、プレイヤーが得る効果。
+    PlayerEffect { effect: PlayerEffect },
+    /// このキャラの一番上のカードを、filter に合う自分のフロントLのキャラにレイドさせる（4レイドブラック羽川）。
+    TransferTop { filter: Filter },
+    /// このキャラをフロントLにレストで登場させ、その処理で場外に置いたカードを裏向きで下に置く（3スバル）。
+    ReenterWithFaceDown { from_step: String },
+}
+
+fn one() -> u8 {
+    1
+}
+
+/// 選択肢1つ。
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ChoiceOption {
+    pub steps: Vec<Step>,
+    /// 同じ名前のカード全体で1ターン1回だけ選べる（効果の id）。
+    pub once_by_name: Option<String>,
+}
+
+/// 見る枚数を増やす数え方。
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CountPer {
+    /// 自分の場のこの名前のカード
+    pub name: String,
+    /// この枚数につき1枚
+    pub per: u8,
+}
+
+/// LOOK_TOP で選ばなかったカードの行き先。
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum RestTo {
+    #[default]
+    Bottom,
+    /// 望む順で山札の上へ。
+    Top,
+    Trash,
+}
+
+/// カードを探す場所。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum FromZone {
+    Hand,
+    Trash,
+}
+
+/// カードの行き先。
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum Dest {
+    #[default]
+    Hand,
+    Trash,
+    /// 山札の上（選んだ順。最後に選んだカードが一番上）。
+    Top,
+    /// フロントLにアクティブで登場。
+    FrontActive,
+    /// エナジーLにレストで登場。
+    EnergyRest,
+    /// 自分の場（ラインを選ぶ）にレストで登場。
+    FieldRest,
+    /// 自分の場（ラインを選ぶ）にアクティブで登場。
+    FieldActive,
+}
+
+/// このターン中、プレイヤーが得る効果。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields, tag = "kind", rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum PlayerEffect {
+    /// 次に手札から使う filter に合うカードの消費APを減らす（A26）。
+    NextApDown { filter: Filter, amount: u8 },
+    /// 次に手札から使う filter に合うカードの必要エナジーを減らす。
+    NextReqDown { filter: Filter, amount: u8 },
+    /// 自分のAPカードは効果でアクティブにならない。
+    NoApByEffect,
+    /// 自分の場の name を相手が効果で選ぶ際、相手は追加で手札を1枚場外に置かないと選べない（A31）。
+    ProtectName { name: String },
+    /// このターン、合計 count 回までしかアタックできない。
+    AttackLimit { count: u8 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -251,6 +473,9 @@ pub struct Pick {
     pub min: u8,
     pub max: u8,
     pub filter: Filter,
+    /// 選んだカードの行き先（省略すると手札）。
+    #[serde(default)]
+    pub to: Dest,
 }
 
 /// 対象の選び方。
@@ -275,6 +500,35 @@ pub struct Target {
     pub exclude_self: bool,
     #[serde(default)]
     pub filter: Filter,
+    /// 前の処理（ACT_ON の id）で選んだカード。
+    pub from_step: Option<String>,
+    /// BPの上限を、条件や枚数で引き上げる。
+    pub bp_max_up: Option<BpMaxUp>,
+}
+
+/// 対象のBPの上限の引き上げ。
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct BpMaxUp {
+    /// 条件を満たす中で一番大きい値にする。
+    #[serde(default)]
+    pub cases: Vec<BpMaxCase>,
+    /// 自分の場のこの名前1枚につき、上限を amount 上げる。
+    pub per_own_name: Option<PerName>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PerName {
+    pub name: String,
+    pub amount: u32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BpMaxCase {
+    pub cond: Condition,
+    pub value: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -299,6 +553,17 @@ pub struct Filter {
     pub has_raid: Option<bool>,
     pub raided: Option<bool>,
     pub keyword: Option<Keyword>,
+    /// どれかの名前（〈A〉か〈B〉）。
+    #[serde(default)]
+    pub names: Vec<String>,
+    /// どれかの種類（イベントかフィールド）。
+    #[serde(default)]
+    pub types: Vec<CardType>,
+    #[serde(rename = "trait")]
+    pub trait_: Option<String>,
+    pub req_min: Option<u8>,
+    /// このターンまだアタックしていない。
+    pub not_attacked: Option<bool>,
 }
 
 /// ACT_ON で対象に行う動作。
@@ -310,7 +575,20 @@ pub enum Act {
     Freeze,
     Ko,
     MoveLine,
-    Bp { amount: i32 },
+    #[serde(rename_all = "camelCase")]
+    Bp {
+        amount: i32,
+        /// 前の処理で選んだ・置いた枚数を掛ける。
+        per_step: Option<String>,
+    },
+    /// 山札の上に置く。
+    ToDeckTop,
+    /// そのキャラの【登場時】を発動する。
+    FireOnPlay,
+    /// レイド状態のキャラの一番上のカードだけを場外に置く（A25）。
+    TopToTrash,
+    /// 次の（効果を使った側の）自分のターン開始時まで移動できない。
+    LockMove,
     Grant {
         #[serde(rename = "static")]
         effect: Static,
@@ -339,7 +617,19 @@ pub enum Static {
     UnblockableBy { filter: Filter },
     Untargetable { by: Untargetable },
     #[serde(rename_all = "camelCase")]
-    ApCost { amount: i8, amount_if_that_raided: Option<i8> },
+    ApCost {
+        amount: i8,
+        amount_if_that_raided: Option<i8>,
+        /// 手札からレイドするときだけ。
+        #[serde(default)]
+        raid_only: bool,
+    },
+    /// 手札にあるこのカードの必要エナジーを減らす。
+    ReqDown { amount: u8 },
+    /// このターンに自分のキャラがレイドした回数×amount、BPが上がる。
+    BpPerRaid { amount: i32 },
+    /// BP500以上のこのキャラが場を離れる場合、代わりに下の裏向きのカードを1枚場外に置いてもよい。
+    LeaveReplaceFaceDown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -349,6 +639,10 @@ pub enum Keyword {
     Impact,
     ImpactNullify,
     Damage,
+    /// 【狙い撃ち】（A22）。
+    Snipe,
+    /// エナジーLからアタックできる。
+    AttackFromEnergy,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

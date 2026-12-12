@@ -85,12 +85,12 @@ fn observation_hides_the_opponents_decision_details() {
             if let Some(d) = s.decision.player() {
                 let g = observe(&s, 1 - d).globals;
                 assert!(g[8..24].iter().all(|&x| x == 0.0), "seed {seed}: 相手の場面の種類が見えている");
-                assert!(g[46..61].iter().all(|&x| x == 0.0), "seed {seed}: 相手の場面の中身が見えている");
+                assert!(g[46..69].iter().all(|&x| x == 0.0), "seed {seed}: 相手の場面の中身が見えている");
                 assert_eq!(g[24], 0.0);
-                assert_eq!(g[61], 1.0);
+                assert_eq!(g[69], 1.0);
                 let mine = observe(&s, d).globals;
                 assert_eq!(mine[8..24].iter().sum::<f32>(), 1.0);
-                assert_eq!(mine[61], 0.0);
+                assert_eq!(mine[69], 0.0);
                 checked += 1;
             }
             let legal = s.legal_actions();
