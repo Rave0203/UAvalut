@@ -624,6 +624,12 @@ impl RuleAgent {
                 Self::select(s, me, cands, chosen, *min, *max, purpose)
             }
             Decision::YesNo { purpose, .. } => Some(match purpose {
+                // 移す先のない「一番上のカードを移す」は、手札を捨てるだけになるので使わない（rule-v6）。
+                YesNoFor::May { ctx, steps, .. } if level() >= 6 && !transfer_possible(s, *ctx, steps) => Action::No,
+                // 自分のターンの「〜してもよい」は、使った場合と使わない場合でターンの終わりまで先読みして比べる（rule-v6）。
+                YesNoFor::May { .. } if level() >= 6 && s.active == me && LOOKAHEAD.with(|l| l.get()) == 0 => {
+                    Self::best_of(s, me, &[Action::Yes, Action::No])
+                }
                 YesNoFor::May { .. } | YesNoFor::PayAp { .. } | YesNoFor::ReplaceLeave { .. } => Action::Yes,
                 YesNoFor::RaidToFront { .. } => {
                     if pl.front.len() < LINE_MAX {
@@ -767,6 +773,46 @@ impl RuleAgent {
             }
         }
         best.1
+    }
+
+    /// 自分のターンの途中の判断で、`opts` を1つずつ試し、ターンの終わりまでNPCの手で進めたときの点数が一番高いもの
+    /// （同じなら前のもの）。両者の山札とライフを混ぜ直して2通りの合計で比べる（rule-v6）。
+    fn best_of(s: &State, me: u8, opts: &[Action]) -> Action {
+        const SAMPLES: u64 = 2;
+        let mut best = (f32::MIN, opts[0].clone());
+        for a in opts {
+            let mut sum = 0.0;
+            for k in 0..SAMPLES {
+                let mut c = Self::fair_clone_both(s, me, k);
+                if c.step(a).is_err() {
+                    sum = f32::MIN;
+                    break;
+                }
+                Self::play_out_my_turn(&mut c, me);
+                sum += Self::value(&c, me);
+            }
+            if sum > best.0 + 0.01 {
+                best = (sum, a.clone());
+            }
+        }
+        best.1
+    }
+
+    /// 自分のターンが終わるまで、NPCの手で進める。
+    fn play_out_my_turn(c: &mut State, me: u8) {
+        in_lookahead(|| {
+            let mut agent = RuleAgent;
+            for _ in 0..2000 {
+                if c.is_over() || c.active != me {
+                    break;
+                }
+                let legal = c.legal_actions();
+                let x = agent.choose(c, &legal);
+                if c.step(&x).is_err() {
+                    break;
+                }
+            }
+        });
     }
 
     /// 選択肢を1つずつ選んでみて、メインフェイズに戻ったときの点数が一番高いもの（同じなら上のもの）。
@@ -1228,6 +1274,19 @@ impl RuleAgent {
                     take(by(&|c| -s.bp(c)))
                 }
             }
+            // 一番上のカードを移す先（4レイドブラック羽川のアタック終了時）。先読みでは、BPの一番低い羽川（打点になりにくい）に移す。
+            // 先読みの外では、移す先ごとにターンの終わりまで試して比べる（rule-v6）。
+            SelectFor::Transfer { .. } if level() >= 6 => {
+                if !chosen.is_empty() {
+                    return Some(Action::DoneSelecting);
+                }
+                if LOOKAHEAD.with(|l| l.get()) == 0 && s.active == me && rest.len() > 1 {
+                    let opts: Vec<Action> = rest.iter().map(|&card| Action::Select { card }).collect();
+                    Some(Self::best_of(s, me, &opts))
+                } else {
+                    take(by(&|c| -s.bp(c)))
+                }
+            }
             SelectFor::Transfer { .. } => take(rest.first().copied()),
             // 山札の上に戻す順番: 残したいカードほど後に選ぶ（最後に選んだカードが一番上）。
             SelectFor::LookOrder { .. } => take(by(&|c| -keep_value(s, c))),
@@ -1313,4 +1372,20 @@ fn weakens_opp(before: &State, after: &State, me: u8) -> bool {
     };
     let alive = |st: &State| st.players[opp].front.len();
     alive(after) == alive(before) && down(after) < down(before)
+}
+
+/// 「〜してもよい」の中に一番上のカードを移す効果があるなら、移す先がいるか（rule-v6）。移す効果がなければ true。
+fn transfer_possible(s: &State, ctx: usize, steps: &[Step]) -> bool {
+    fn find(steps: &[Step]) -> Option<&crate::card::Filter> {
+        steps.iter().find_map(|st| match st {
+            Step::TransferTop { filter } => Some(filter),
+            Step::Group { steps, .. } | Step::May { steps, .. } => find(steps),
+            _ => None,
+        })
+    }
+    let Some(filter) = find(steps) else { return true };
+    let Some(x) = s.ctxs.get(ctx) else { return true };
+    let src = x.source;
+    let owner = x.controller as usize;
+    s.players[owner].front.iter().any(|&c| c != src && !s.is_raided(c) && s.matches(c, filter))
 }

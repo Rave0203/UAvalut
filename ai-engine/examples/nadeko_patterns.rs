@@ -1,6 +1,6 @@
 //! 撫子の試合をNPC同士で動かし、序盤の置き方とフィールドの退場をパターンに分けて勝率を出す（分析用）。
 //!
-//! `cargo run --release --example nadeko_patterns -- 300 npc4` のように、相手1デッキあたりの試合数と相手の版を渡す。
+//! `cargo run --release --example nadeko_patterns -- 300 npc5` のように、相手1デッキあたりの試合数と相手の版（npc、npc4、npc5）を渡す。
 //! 環境変数 `OPP` で相手を1デッキに絞れる。`RAW=1` なら1行1件の生の記録も出す（並べて動かしてあとで足し合わせる用）。
 use std::collections::BTreeMap;
 use ua_engine::agent::{Agent, LegacyAgent, RuleAgent};
@@ -43,7 +43,7 @@ fn main() {
         for seed in 0..n {
             let mut s = State::new_game([&decks[0], &decks[1]], (seed % 2) as u8, Config::default(), seed);
             let mut a0 = RuleAgent;
-            let mut a1: Box<dyn Agent> = if opp_agent == "npc4" { Box::new(LegacyAgent(4)) } else { Box::new(RuleAgent) };
+            let mut a1: Box<dyn Agent> = match opp_agent { "npc4" => Box::new(LegacyAgent(4)), "npc5" => Box::new(LegacyAgent(5)), _ => Box::new(RuleAgent) };
             let mut snaps: BTreeMap<u32, (usize, usize, u32, usize)> = BTreeMap::new();
             let mut plays: BTreeMap<u32, String> = BTreeMap::new();
             let mut first_raid4: Option<u32> = None;

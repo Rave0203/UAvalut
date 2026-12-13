@@ -992,3 +992,77 @@ fn npc_activates_black_hanekawa4_before_raiding_black_hanekawa5() {
     let discarded = fillers.iter().filter(|&&c| t.area(c) == Area::Trash).count();
     assert_eq!(discarded, 1, "手札は1枚だけ場外に置く: {log:?}");
 }
+
+/// NPCの手で、自分のターンの終わりまで進める。
+fn npc_turn(t: &mut T) -> Vec<String> {
+    use ua_engine::agent::{Agent, RuleAgent};
+    let mut npc = RuleAgent;
+    let mut log = Vec::new();
+    for _ in 0..200 {
+        if t.s.is_over() || t.s.active != 0 || matches!(t.s.decision, Decision::Halt) {
+            break;
+        }
+        let legal = t.s.legal_actions();
+        let a = npc.choose(&t.s, &legal);
+        log.push(format!("{} {a:?}", t.s.decision.kind()));
+        t.s.step(&a).unwrap();
+    }
+    log
+}
+
+#[test]
+fn npc_moves_black_hanekawa4_onto_a_weak_hanekawa_after_attacking() {
+    // 4レイドブラック羽川（MGS-2-023）のアタックが通ったあと、手札1枚を場外に置いて、まだアタックしていない1羽川の上に移す。
+    // 移ったカードはアクティブで、【登場時】のBP-1000をもう一度使い、4000でもう一度アタックできる。
+    // 1羽川（2000）のままアタックしても、3エミリア（3000）にブロックされるだけで打点にならない。
+    // 移せば、【登場時】で0パック（500）を退場させ、4000でもう一度アタックできる。
+    let mut t = T::new();
+    let (bh, _) = t.raided(BH023, HANE055, 0, Area::Front);
+    let weak = t.add(HANE055, 0, Area::Front);
+    let hand = t.add_n(FILLER, 0, Area::Hand, 2);
+    t.add(EMI026, 1, Area::Front);
+    let puck = t.add(PUCK0, 1, Area::Front);
+    t.start(Phase::Attack);
+    t.go(Action::Attack { card: bh });
+    t.go(Action::NoBlock);
+    let l = t.s.players[1].life[0];
+    t.go(Action::PickLife { card: l });
+    t.go(Action::SkipTrigger { card: l });
+    let life = t.s.players[1].life.len();
+    let log = npc_turn(&mut t);
+    assert_eq!(log.first().map(String::as_str), Some("YesNo Yes"), "アタック終了時の効果を使う: {log:?}");
+    assert!(t.s.cards[bh as usize].under.contains(&weak), "1羽川の上に移す: {log:?}");
+    assert_eq!(hand.iter().filter(|&&c| t.area(c) == Area::Trash).count(), 1, "手札は1枚だけ場外に置く: {log:?}");
+    assert_eq!(t.area(puck), Area::Trash, "【登場時】のBP-1000で0パックを退場させる: {log:?}");
+    assert_eq!(t.s.players[1].life.len(), life - 1, "4000でもう一度アタックしてダメージを与える: {log:?}");
+}
+
+#[test]
+fn npc_does_not_discard_when_black_hanekawa4_has_nowhere_to_move() {
+    // 移す先の羽川がいなければ、アタック終了時の効果を使わない（手札を捨てるだけになる）。
+    let mut t = T::new();
+    t.raided(BH023, HANE055, 0, Area::Front);
+    let hand = t.add_n(FILLER, 0, Area::Hand, 2);
+    t.start(Phase::Attack);
+    let log = npc_turn(&mut t);
+    assert!(hand.iter().all(|&c| t.area(c) != Area::Trash), "手札を捨てない: {log:?}");
+}
+
+#[test]
+fn npc_attacks_with_black_hanekawa4_first_to_move_it_later() {
+    // 上と同じ盤面を、アタックフェイズの初めから。先に4レイドブラック羽川でアタックし、1羽川はアクティブのまま残す。
+    // 相手が0パックでブロックしたら、移す必要はない（1羽川のアタックは3エミリアに止められるが、手札を残すほうがよい）。
+    let mut t = T::new();
+    let (bh, _) = t.raided(BH023, HANE055, 0, Area::Front);
+    let weak = t.add(HANE055, 0, Area::Front);
+    t.add_n(FILLER, 0, Area::Hand, 2);
+    t.add(EMI026, 1, Area::Front);
+    let puck = t.add(PUCK0, 1, Area::Front);
+    t.start(Phase::Attack);
+    let log = npc_turn(&mut t);
+    assert_eq!(log.first().map(String::as_str), Some(format!("Attack Attack {{ card: {bh} }}").as_str()), "4レイドから: {log:?}");
+    let moved = t.s.cards[bh as usize].under.contains(&weak);
+    let blocked_by_puck = log.get(1).is_some_and(|x| x == &format!("Block Block {{ card: {puck} }}"));
+    assert!(moved || blocked_by_puck, "ブロックされなければ1羽川の上に移す: {log:?}");
+    assert_eq!(t.area(puck), Area::Trash, "0パックを退場させる: {log:?}");
+}
