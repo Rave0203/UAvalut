@@ -61,6 +61,8 @@ const NAD012: &str = "UA42BT/MGS-1-012"; // 0撫子（アクティブ）
 const NAD014: &str = "UA42BT/MGS-1-014"; // 2撫子
 const NAD015: &str = "UA42BT/MGS-1-015"; // 4レイド撫子
 const KAIJU: &str = "UA42BT/MGS-1-029"; // 解呪の儀式
+const SNAKE: &str = "UA42BT/MGS-1-027"; // 蛇切縄（フィールド）
+const NAD013: &str = "UA42BT/MGS-1-013"; // 3撫子（黄2）
 
 /// テスト用の盤面。プレイヤー0の手番、3ターン目以降（APは3枚）。
 struct T {
@@ -1065,4 +1067,21 @@ fn npc_attacks_with_black_hanekawa4_first_to_move_it_later() {
     let blocked_by_puck = log.get(1).is_some_and(|x| x == &format!("Block Block {{ card: {puck} }}"));
     assert!(moved || blocked_by_puck, "ブロックされなければ1羽川の上に移す: {log:?}");
     assert_eq!(t.area(puck), Area::Trash, "0パックを退場させる: {log:?}");
+}
+
+#[test]
+fn npc_breaks_goshintai_to_land_nadeko8() {
+    // エナジーLにご神体と蛇切縄。解呪の儀式でご神体を退場させて「必要エナジー-3」を選べば、8レイド撫子を出せる。
+    // 蛇切縄を退場させれば相手のキャラを1枚退場させられるが、8レイド撫子は出せない。
+    let mut t = T::new();
+    t.add(GOSHINTAI, 0, Area::Energy);
+    t.add(SNAKE, 0, Area::Energy);
+    t.add_n(NAD013, 0, Area::Energy, 2); // 黄2×2
+    t.add(NAD012, 0, Area::Front);
+    let nad8 = t.add(NAD005, 0, Area::Hand);
+    t.add(KAIJU, 0, Area::Hand);
+    t.add(KAM046, 1, Area::Front);
+    t.start(Phase::Main);
+    let log = npc_main(&mut t);
+    assert_eq!(t.area(nad8), Area::Front, "8レイド撫子を出す: {log:?}");
 }

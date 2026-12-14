@@ -775,6 +775,18 @@ impl RuleAgent {
         best.1
     }
 
+    /// 自分のメインフェイズの途中の選択を試した盤面 `c` の値打ち。メインフェイズに戻るまで進めて点数を付ける。
+    /// rule-v6 からは、先読みの外なら、戻ったあと1手ずつ一番点の上がる手を選んでメインフェイズを終えるまで続ける
+    /// （ご神体を退場させて8レイド撫子を出す、のように、選んだ結果が次の手で効くことがあるため）。
+    fn main_followup(mut c: State, me: u8) -> f32 {
+        let back = Self::advance_to_main(&mut c, me);
+        if back && level() >= 6 && LOOKAHEAD.with(|l| l.get()) == 0 {
+            Self::greedy_main(c, me)
+        } else {
+            Self::value(&c, me)
+        }
+    }
+
     /// 自分のターンの途中の判断で、`opts` を1つずつ試し、ターンの終わりまでNPCの手で進めたときの点数が一番高いもの
     /// （同じなら前のもの）。両者の山札とライフを混ぜ直して2通りの合計で比べる（rule-v6）。
     fn best_of(s: &State, me: u8, opts: &[Action]) -> Action {
@@ -825,8 +837,7 @@ impl RuleAgent {
             if c.step(&Action::ChooseOption { index: i }).is_err() {
                 continue;
             }
-            Self::advance_to_main(&mut c, me);
-            let v = Self::value(&c, me);
+            let v = Self::main_followup(c, me);
             if v > best.0 + 0.01 {
                 best = (v, i);
             }
@@ -1252,8 +1263,7 @@ impl RuleAgent {
                             }
                             None => c.step(&Action::DoneSelecting).ok()?,
                         }
-                        Self::advance_to_main(&mut c, me);
-                        Some((Self::value(&c, me), o))
+                        Some((Self::main_followup(c, me), o))
                     });
                     let mut best: Option<(f32, Option<CardId>)> = None;
                     for (v, o) in tried {
