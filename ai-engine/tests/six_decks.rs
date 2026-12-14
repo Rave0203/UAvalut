@@ -1085,3 +1085,28 @@ fn npc_breaks_goshintai_to_land_nadeko8() {
     let log = npc_main(&mut t);
     assert_eq!(t.area(nad8), Area::Front, "8レイド撫子を出す: {log:?}");
 }
+
+#[test]
+fn npc_puts_a_two_energy_card_to_energy_to_land_nadeko8_next_turn() {
+    // 手札に8レイド撫子・解呪の儀式・3撫子（黄2）。エナジーはご神体込みで4、このターンのAPは1。
+    // 3撫子を前線に出すより、エナジーLに置いて6にしておけば、次のターンに解呪の儀式でご神体を割って8レイド撫子を出せる。
+    let mut t = T::new();
+    t.s.players[0].deck_key = Some("yellow_nadeko");
+    t.add(GOSHINTAI, 0, Area::Energy);
+    t.add(NAD013, 0, Area::Energy);
+    t.add(NAD012, 0, Area::Energy);
+    t.add(NAD012, 0, Area::Front);
+    t.add(NAD005, 0, Area::Hand);
+    t.add(KAIJU, 0, Area::Hand);
+    let two = t.add(NAD013, 0, Area::Hand);
+    t.add_n(FILLER, 0, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Life, 4);
+    t.add(KAM046, 1, Area::Front);
+    t.s.players[0].turns = 2;
+    t.s.players[0].ap_total = 1;
+    t.s.players[0].ap_active = 1;
+    t.start(Phase::Main);
+    let log = npc_main(&mut t);
+    assert_eq!(t.area(two), Area::Energy, "3撫子をエナジーLに置く: {log:?}");
+}

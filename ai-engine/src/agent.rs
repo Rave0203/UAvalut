@@ -126,6 +126,58 @@ fn energy_goal(s: &State, me: u8) -> u32 {
     }
 }
 
+/// 「次の自分のターンに8レイド撫子を出せるか」の点の重み（rule-v6）。
+/// 2〜4で勝率がほぼ同じだったので、真ん中の3にした（docs/npc.md 18章）。
+const NADEKO8_READY: f32 = 3.0;
+
+/// 撫子のデッキで、次の自分のターンに8レイド撫子を出せる準備ができていれば `NADEKO8_READY` 点。
+///
+/// 点数はターンの終わりの盤面しか見ないので、このままでは「次のターンに8レイドを出すための準備」に点が付かない。
+/// 準備ができているとは、次の4つがそろっていることを言う。
+/// - 手札に8レイド撫子がある。
+/// - エナジーLにご神体がある（割ると次の8以上の撫子の必要エナジーが3下がる）。
+/// - 手札に割る手段（解呪の儀式か3阿良々木）がある。
+/// - 前線にレイド元の撫子がいる。
+///
+/// そのうえで、エナジーがもう6あれば満点。4か5でも、手札の2個玉のカードを次のターンにエナジーに置けば届き、
+/// 次のターンのAPが3（置く・割る・レイドする）あるなら半分の点にする。
+/// 8レイド撫子を前線に出したあとも同じ点を残す。出すと点が消えると、出さずに待つほうが高くなるため。
+fn nadeko8_ready(st: &State, me: u8) -> f32 {
+    let pl = &st.players[me as usize];
+    if level() < 6 || st.is_over() || pl.deck_key != Some("yellow_nadeko") {
+        return 0.0;
+    }
+    let is = |c: CardId, no: &str| st.cards[c as usize].def.no.ends_with(no);
+    let in_hand = |no: &str| pl.hand.iter().any(|&c| is(c, no));
+    const NADEKO8: &str = "MGS-2-005";
+    const GOSHINTAI: &str = "MGS-2-012";
+    const KAIJU: &str = "MGS-1-029";
+    const ARARAGI3: &str = "MGS-1-001";
+    if pl.front.iter().any(|&c| is(c, NADEKO8)) {
+        return NADEKO8_READY;
+    }
+    let gos = pl.energy.iter().any(|&c| is(c, GOSHINTAI));
+    let base = pl.front.iter().any(|&c| st.cards[c as usize].def.name.contains("撫子"));
+    if !(in_hand(NADEKO8) && gos && (in_hand(KAIJU) || in_hand(ARARAGI3)) && base) {
+        return 0.0;
+    }
+    let e = st.energy(me, crate::card::Color::Yellow);
+    if e >= 6 {
+        return NADEKO8_READY;
+    }
+    if e + 2 >= 6 {
+        let t = pl.turns + 1;
+        let ap = if me == st.first { t.min(3) } else if t <= 2 { 2 } else { 3 };
+        // 割る手段が3阿良々木だけなら、それとは別の2個玉のカードが要る。
+        let two = pl.hand.iter().filter(|&&c| st.cards[c as usize].def.gen == Some(2)).count();
+        let need = if in_hand(KAIJU) { 1 } else { 2 };
+        if ap >= 3 && two >= need {
+            return NADEKO8_READY / 2.0;
+        }
+    }
+    0.0
+}
+
 /// 先読みのために自分の山札を混ぜ直す。rule-v5 からは、位置を知っているカード（効果で山札の上や下に置いたカード）は動かさない。
 fn shuffle_deck(st: &mut State, me: u8, rng: &mut Rng) {
     let keep = |st: &State, id: CardId| level() >= 5 && st.cards[id as usize].known_in_deck;
@@ -945,7 +997,7 @@ impl RuleAgent {
 
     fn value(st: &State, me: u8) -> f32 {
         let w = Weights { life_curve: level() >= 4, ..Weights::default() };
-        eval::score(st, me, &w, energy_goal(st, me))
+        eval::score(st, me, &w, energy_goal(st, me)) + nadeko8_ready(st, me)
     }
 
     /// メインフェイズの手を先読みで選ぶ。戻り値は（このメインフェイズを終えたときの点数, 最初の1手）。
