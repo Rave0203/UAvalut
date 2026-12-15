@@ -41,8 +41,15 @@ impl State {
             }
         }
         let c = &mut self.cards[id as usize];
+        // 両者に見える場所から山札に置いたカードは、相手もどこにあるかを知っている。
+        let from_public = match from {
+            Area::Front | Area::Energy | Area::Trash | Area::Removed | Area::Revealed | Area::Stack => true,
+            Area::Under => !c.face_down,
+            _ => false,
+        };
         c.area = area;
         c.known_in_deck = area == Area::Deck;
+        c.public_in_deck = area == Area::Deck && from_public;
         if !matches!(area, Area::Front | Area::Energy) {
             c.rested = false;
             c.frozen = false;
@@ -75,6 +82,7 @@ impl State {
         for i in 0..self.players[player as usize].deck.len() {
             let id = self.players[player as usize].deck[i];
             self.cards[id as usize].known_in_deck = false;
+            self.cards[id as usize].public_in_deck = false;
         }
     }
 
