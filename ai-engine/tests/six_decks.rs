@@ -1110,3 +1110,88 @@ fn npc_puts_a_two_energy_card_to_energy_to_land_nadeko8_next_turn() {
     let log = npc_main(&mut t);
     assert_eq!(t.area(two), Area::Energy, "3撫子をエナジーLに置く: {log:?}");
 }
+
+#[test]
+fn npc_puts_agnes_to_energy_then_plays_daiwa() {
+    // エナジー2、手札に0アグネスタキオンと3ダイワスカーレット（黄2）、APは2。
+    // 0アグネスタキオンをエナジーLに置けば（【登場時】の「退場させてもよい」は使わない）、3ダイワスカーレットを出せる。
+    // 前は先読みの中で「〜してもよい」を必ず使っていたので、置いても自分を退場させる前提で読み、何も出さずに終えていた。
+    let mut t = T::new();
+    t.add(FILLER, 0, Area::Energy); // 0ダイワスカーレット
+    t.add("UA59BT/UPD-1-089", 0, Area::Energy); // 1ダイワスカーレット
+    let agnes = t.add("UA59BT/UPD-1-068", 0, Area::Hand);
+    let daiwa = t.add("UA59BT/UPD-1-091", 0, Area::Hand);
+    t.add_n(FILLER, 0, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Life, 4);
+    t.s.players[0].turns = 3;
+    t.s.players[0].ap_total = 2;
+    t.s.players[0].ap_active = 2;
+    t.start(Phase::Main);
+    let log = npc_main(&mut t);
+    assert_eq!(t.area(agnes), Area::Energy, "0アグネスタキオンをエナジーLに置く: {log:?}");
+    assert_ne!(t.area(daiwa), Area::Hand, "3ダイワスカーレットを出す: {log:?}");
+}
+
+#[test]
+fn npc_puts_agnes_to_energy_then_plays_daiwa_with_attackers() {
+    // ログの場面（相手の盤面は空、自分の前線に3レイドウオッカと3レイドダイワスカーレット）。
+    let mut t = T::new();
+    t.add(FILLER, 0, Area::Energy);
+    t.add("UA59BT/UPD-1-089", 0, Area::Energy);
+    t.raided("UA59BT/UPD-1-071", "UA59BT/UPD-1-070", 0, Area::Front);
+    t.raided("UA59BT/UPD-1-092", FILLER, 0, Area::Front);
+    let agnes = t.add("UA59BT/UPD-1-068", 0, Area::Hand);
+    let daiwa = t.add("UA59BT/UPD-1-091", 0, Area::Hand);
+    t.add_n("UA59BT/UPD-1-092", 0, Area::Hand, 3);
+    t.add_n(FILLER, 0, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Life, 5);
+    t.s.players[0].turns = 3;
+    t.s.players[0].ap_total = 3;
+    t.s.players[0].ap_active = 2;
+    t.start(Phase::Main);
+    let log = npc_main(&mut t);
+    assert_eq!(t.area(agnes), Area::Energy, "0アグネスタキオンをエナジーLに置く: {log:?}");
+    assert_ne!(t.area(daiwa), Area::Hand, "3ダイワスカーレットを出す: {log:?}");
+}
+
+#[test]
+fn npc_does_not_discard_raid_nadeko_to_snake_rope() {
+    // 蛇切縄の【登場時】は「手札の〈千石 撫子〉1枚を場外に置いてもよい。置いたら0〜1枚引く」。
+    // 手札の撫子が4レイド撫子だけなら使わない（低エナの撫子がいるときくらいしか使わない。ユーザーの指摘 2026-12-15）。
+    let mut t = T::new();
+    t.s.players[0].deck_key = Some("yellow_nadeko");
+    t.add_n(NAD013, 0, Area::Energy, 2);
+    t.add(SNAKE, 0, Area::Hand);
+    let raid4 = t.add(NAD015, 0, Area::Hand);
+    t.add_n(FILLER, 0, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Life, 4);
+    t.s.players[0].turns = 3;
+    t.s.players[0].ap_total = 1;
+    t.s.players[0].ap_active = 1;
+    t.start(Phase::Main);
+    let log = npc_main(&mut t);
+    assert_ne!(t.area(raid4), Area::Trash, "4レイド撫子は場外に置かない: {log:?}");
+}
+
+#[test]
+fn npc_discards_extra_copies_of_far_off_cards_first() {
+    // エナジー1で、手札の上限を超えた。8レイド撫子は2枚あるので1枚捨ててよいが、0撫子はエナジーを伸ばすので残す。
+    let mut t = T::new();
+    t.s.players[0].deck_key = Some("yellow_nadeko");
+    t.add(NAD012, 0, Area::Energy);
+    let nad8 = t.add_n(NAD005, 0, Area::Hand, 2);
+    let cheap = t.add(NAD012, 0, Area::Hand);
+    t.add_n(KAIJU, 0, Area::Hand, 6);
+    t.add_n(FILLER, 0, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Life, 4);
+    t.s.players[0].ap_total = 0;
+    t.s.players[0].ap_active = 0;
+    t.start(Phase::End);
+    let log = npc_turn(&mut t);
+    assert_eq!(t.area(cheap), Area::Hand, "0撫子は残す: {log:?}");
+    assert_eq!(nad8.iter().filter(|&&c| t.area(c) != Area::Hand).count(), 1, "8レイド撫子を1枚手放す: {log:?}");
+}

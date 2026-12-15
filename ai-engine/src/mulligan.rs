@@ -24,9 +24,20 @@ enum Kind {
 
 fn kind(s: &State, c: CardId) -> Kind {
     let d = s.cards[c as usize].def;
+    // 手札にある間だけ必要エナジーが下がるカード（2火憐: 自分の場にカードがなければ0）は、下がったあとの数で見る。
+    let down: u8 = d
+        .abilities
+        .iter()
+        .flat_map(|a| a.statics.iter())
+        .map(|st| if let crate::card::Static::ReqDown { amount } = st { *amount } else { 0 })
+        .sum();
+    let req = d.req.saturating_sub(down);
     if d.raid.is_some() {
         Kind::Core
     } else if d.card_type == CardType::Character && d.req <= 1 {
+        Kind::Cheap
+    } else if crate::agent::level() >= 6 && (d.card_type == CardType::Field || d.card_type == CardType::Character) && req <= 1 {
+        // rule-v6 から、必要エナジー0〜1のフィールド（ご神体）と、手札で必要エナジーが下がるキャラも序盤のカードに数える。
         Kind::Cheap
     } else {
         Kind::Other

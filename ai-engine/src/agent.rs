@@ -22,7 +22,7 @@ thread_local! {
 /// 今のNPCの版（rule-v6）。
 const CURRENT: u8 = 6;
 
-fn level() -> u8 {
+pub(crate) fn level() -> u8 {
     LEVEL.with(|l| l.get())
 }
 
@@ -292,6 +292,49 @@ fn keep_value(s: &State, id: CardId) -> i32 {
         v += 30;
     }
     v
+}
+
+/// 手札を場外に置いて引くだけの効果（`steps` が「手札を場外に置く」から始まり、あとは引くだけ）を使ってよいか（rule-v6）。
+///
+/// 置ける中に、安いキャラ（必要エナジー2以下でレイドを持たない）がなければ使わない。
+/// 前は蛇切縄の【登場時】で4レイド撫子を場外に置いて1枚引いていた（2026-12-15 のログ。ユーザーの指摘では、
+/// 低エナの撫子が手札にいるときくらいしか使わない）。
+fn cheap_discard_ok(s: &State, me: u8, steps: &[Step]) -> bool {
+    fn only_draw(steps: &[Step]) -> bool {
+        steps.iter().all(|st| match st {
+            Step::Draw { .. } => true,
+            Step::May { steps, .. } | Step::Group { steps, .. } => only_draw(steps),
+            _ => false,
+        })
+    }
+    let Some((Step::Discard { filter, .. }, rest)) = steps.split_first() else { return true };
+    if !only_draw(rest) {
+        return true;
+    }
+    s.players[me as usize].hand.iter().any(|&c| {
+        let d = s.cards[c as usize].def;
+        filter.as_ref().is_none_or(|f| s.matches(c, f)) && d.card_type == CardType::Character && d.raid.is_none() && d.req <= 2
+    })
+}
+
+/// 手札から捨てるカードを選ぶときの「残したさ」。`keep_value` に、rule-v6 から次を足す。
+///
+/// 必要エナジーが今のエナジーより3以上多いカードは、同じカードがほかにも手札に残っていれば一番先に捨てる。
+/// `keep_value` は必要エナジーの高いカードほど残すので、前は8レイド撫子を何枚も残し、
+/// エナジーを伸ばすための安いキャラを手札の上限で捨てていた（2026-12-15 のログ）。
+fn discard_keep(s: &State, me: u8, id: CardId, rest: &[CardId]) -> i32 {
+    let v = keep_value(s, id);
+    if level() < 6 {
+        return v;
+    }
+    let def = s.cards[id as usize].def;
+    let far = def.req as u32 > s.energy(me, def.color) + 2;
+    let copies = rest.iter().filter(|&&o| o != id && s.cards[o as usize].def.no == def.no).count();
+    if far && copies > 0 {
+        -100
+    } else {
+        v
+    }
 }
 
 impl RuleAgent {
@@ -679,8 +722,21 @@ impl RuleAgent {
                 // 移す先のない「一番上のカードを移す」は、手札を捨てるだけになるので使わない（rule-v6）。
                 YesNoFor::May { ctx, steps, .. } if level() >= 6 && !transfer_possible(s, *ctx, steps) => Action::No,
                 // 自分のターンの「〜してもよい」は、使った場合と使わない場合でターンの終わりまで先読みして比べる（rule-v6）。
+                // 手札を場外に置いて引くだけの「〜してもよい」（蛇切縄の【登場時】など）は、置ける中に安いキャラがなければ使わない。
+                YesNoFor::May { steps, .. } if level() >= 6 && s.active == me && !cheap_discard_ok(s, me, steps) => Action::No,
                 YesNoFor::May { .. } if level() >= 6 && s.active == me && LOOKAHEAD.with(|l| l.get()) == 0 => {
                     Self::best_of(s, me, &[Action::Yes, Action::No])
+                }
+                // 先読みの中では、使った場合と使わない場合の1手先の点数で比べ、使わないほうがはっきり高いときだけ使わない。
+                // 前は先読みの中では必ず使っていたので、0アグネスタキオンをエナジーLに置いても【登場時】で自分を退場させる
+                // 前提で読み、「置いてから3ダイワスカーレットを出す」手が見えていなかった（2026-12-15 のログ）。
+                YesNoFor::May { .. } if level() >= 6 && s.active == me => {
+                    let v = |a: &Action| Self::try_main(s, me, a).map_or(f32::MIN, |(_, v)| v);
+                    if v(&Action::No) > v(&Action::Yes) + 0.01 {
+                        Action::No
+                    } else {
+                        Action::Yes
+                    }
                 }
                 YesNoFor::May { .. } | YesNoFor::PayAp { .. } | YesNoFor::ReplaceLeave { .. } => Action::Yes,
                 YesNoFor::RaidToFront { .. } => {
@@ -1390,7 +1446,7 @@ impl RuleAgent {
             | SelectFor::HandToTop { .. }
             | SelectFor::ProtectCost
             | SelectFor::DiscardRecord { .. } => {
-                take(by(&|c| -keep_value(s, c)))
+                take(by(&|c| -discard_keep(s, me, c, &rest)))
             }
             SelectFor::MassMove => {
                 // 006 のアタックフェイズ終了時の移動。移動フェイズと同じ考え方で組み合わせを決める。
