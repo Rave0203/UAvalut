@@ -1,8 +1,8 @@
 //! 手を選ぶ部品（エージェント）。
 //!
 //! - `RandomAgent`: 選べる行動からランダムに1つ選ぶ
-//! - `RuleAgent`: 決まった考え方（ルール）で選ぶNPC（rule-v5）。考え方は docs/npc.md
-//! - `LegacyAgent`: 前の版のNPC（rule-v2〜rule-v4）。新しいNPCの強さを比べるために残している
+//! - `RuleAgent`: 決まった考え方（ルール）で選ぶNPC（rule-v6）。考え方は docs/npc.md
+//! - `LegacyAgent`: 前の版のNPC（rule-v2〜rule-v5）。新しいNPCの強さを比べるために残している
 //!
 //! どちらも `choose(state, legal)` で、`legal`（選べる行動の一覧）から1つ返す。
 
@@ -19,10 +19,10 @@ thread_local! {
     static LOOKAHEAD: Cell<u32> = const { Cell::new(0) };
 }
 
-/// 今のNPCの版（rule-v5）。
-const CURRENT: u8 = 5;
+/// 今のNPCの版（rule-v6）。
+const CURRENT: u8 = 6;
 
-fn level() -> u8 {
+pub(crate) fn level() -> u8 {
     LEVEL.with(|l| l.get())
 }
 
@@ -126,6 +126,58 @@ fn energy_goal(s: &State, me: u8) -> u32 {
     }
 }
 
+/// 「次の自分のターンに8レイド撫子を出せるか」の点の重み（rule-v6）。
+/// 2〜4で勝率がほぼ同じだったので、真ん中の3にした（docs/npc.md 18章）。
+const NADEKO8_READY: f32 = 3.0;
+
+/// 撫子のデッキで、次の自分のターンに8レイド撫子を出せる準備ができていれば `NADEKO8_READY` 点。
+///
+/// 点数はターンの終わりの盤面しか見ないので、このままでは「次のターンに8レイドを出すための準備」に点が付かない。
+/// 準備ができているとは、次の4つがそろっていることを言う。
+/// - 手札に8レイド撫子がある。
+/// - エナジーLにご神体がある（割ると次の8以上の撫子の必要エナジーが3下がる）。
+/// - 手札に割る手段（解呪の儀式か3阿良々木）がある。
+/// - 前線にレイド元の撫子がいる。
+///
+/// そのうえで、エナジーがもう6あれば満点。4か5でも、手札の2個玉のカードを次のターンにエナジーに置けば届き、
+/// 次のターンのAPが3（置く・割る・レイドする）あるなら半分の点にする。
+/// 8レイド撫子を前線に出したあとも同じ点を残す。出すと点が消えると、出さずに待つほうが高くなるため。
+fn nadeko8_ready(st: &State, me: u8) -> f32 {
+    let pl = &st.players[me as usize];
+    if level() < 6 || st.is_over() || pl.deck_key != Some("yellow_nadeko") {
+        return 0.0;
+    }
+    let is = |c: CardId, no: &str| st.cards[c as usize].def.no.ends_with(no);
+    let in_hand = |no: &str| pl.hand.iter().any(|&c| is(c, no));
+    const NADEKO8: &str = "MGS-2-005";
+    const GOSHINTAI: &str = "MGS-2-012";
+    const KAIJU: &str = "MGS-1-029";
+    const ARARAGI3: &str = "MGS-1-001";
+    if pl.front.iter().any(|&c| is(c, NADEKO8)) {
+        return NADEKO8_READY;
+    }
+    let gos = pl.energy.iter().any(|&c| is(c, GOSHINTAI));
+    let base = pl.front.iter().any(|&c| st.cards[c as usize].def.name.contains("撫子"));
+    if !(in_hand(NADEKO8) && gos && (in_hand(KAIJU) || in_hand(ARARAGI3)) && base) {
+        return 0.0;
+    }
+    let e = st.energy(me, crate::card::Color::Yellow);
+    if e >= 6 {
+        return NADEKO8_READY;
+    }
+    if e + 2 >= 6 {
+        let t = pl.turns + 1;
+        let ap = if me == st.first { t.min(3) } else if t <= 2 { 2 } else { 3 };
+        // 割る手段が3阿良々木だけなら、それとは別の2個玉のカードが要る。
+        let two = pl.hand.iter().filter(|&&c| st.cards[c as usize].def.gen == Some(2)).count();
+        let need = if in_hand(KAIJU) { 1 } else { 2 };
+        if ap >= 3 && two >= need {
+            return NADEKO8_READY / 2.0;
+        }
+    }
+    0.0
+}
+
 /// 先読みのために自分の山札を混ぜ直す。rule-v5 からは、位置を知っているカード（効果で山札の上や下に置いたカード）は動かさない。
 fn shuffle_deck(st: &mut State, me: u8, rng: &mut Rng) {
     let keep = |st: &State, id: CardId| level() >= 5 && st.cards[id as usize].known_in_deck;
@@ -141,7 +193,7 @@ fn shuffle_deck(st: &mut State, me: u8, rng: &mut Rng) {
     st.players[me as usize].deck = new;
 }
 
-/// 前の版のNPC。`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3、`LegacyAgent(4)` は rule-v4（メインフェイズの先読みが1手）。
+/// 前の版のNPC。`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3、`LegacyAgent(4)` は rule-v4（メインフェイズの先読みが1手）、`LegacyAgent(5)` は rule-v5（【起動メイン】を特別扱いしない）。
 pub struct LegacyAgent(pub u8);
 
 impl Agent for LegacyAgent {
@@ -240,6 +292,49 @@ fn keep_value(s: &State, id: CardId) -> i32 {
         v += 30;
     }
     v
+}
+
+/// 手札を場外に置いて引くだけの効果（`steps` が「手札を場外に置く」から始まり、あとは引くだけ）を使ってよいか（rule-v6）。
+///
+/// 置ける中に、安いキャラ（必要エナジー2以下でレイドを持たない）がなければ使わない。
+/// 前は蛇切縄の【登場時】で4レイド撫子を場外に置いて1枚引いていた（2026-12-15 のログ。ユーザーの指摘では、
+/// 低エナの撫子が手札にいるときくらいしか使わない）。
+fn cheap_discard_ok(s: &State, me: u8, steps: &[Step]) -> bool {
+    fn only_draw(steps: &[Step]) -> bool {
+        steps.iter().all(|st| match st {
+            Step::Draw { .. } => true,
+            Step::May { steps, .. } | Step::Group { steps, .. } => only_draw(steps),
+            _ => false,
+        })
+    }
+    let Some((Step::Discard { filter, .. }, rest)) = steps.split_first() else { return true };
+    if !only_draw(rest) {
+        return true;
+    }
+    s.players[me as usize].hand.iter().any(|&c| {
+        let d = s.cards[c as usize].def;
+        filter.as_ref().is_none_or(|f| s.matches(c, f)) && d.card_type == CardType::Character && d.raid.is_none() && d.req <= 2
+    })
+}
+
+/// 手札から捨てるカードを選ぶときの「残したさ」。`keep_value` に、rule-v6 から次を足す。
+///
+/// 必要エナジーが今のエナジーより3以上多いカードは、同じカードがほかにも手札に残っていれば一番先に捨てる。
+/// `keep_value` は必要エナジーの高いカードほど残すので、前は8レイド撫子を何枚も残し、
+/// エナジーを伸ばすための安いキャラを手札の上限で捨てていた（2026-12-15 のログ）。
+fn discard_keep(s: &State, me: u8, id: CardId, rest: &[CardId]) -> i32 {
+    let v = keep_value(s, id);
+    if level() < 6 {
+        return v;
+    }
+    let def = s.cards[id as usize].def;
+    let far = def.req as u32 > s.energy(me, def.color) + 2;
+    let copies = rest.iter().filter(|&&o| o != id && s.cards[o as usize].def.no == def.no).count();
+    if far && copies > 0 {
+        -100
+    } else {
+        v
+    }
 }
 
 impl RuleAgent {
@@ -624,6 +719,25 @@ impl RuleAgent {
                 Self::select(s, me, cands, chosen, *min, *max, purpose)
             }
             Decision::YesNo { purpose, .. } => Some(match purpose {
+                // 移す先のない「一番上のカードを移す」は、手札を捨てるだけになるので使わない（rule-v6）。
+                YesNoFor::May { ctx, steps, .. } if level() >= 6 && !transfer_possible(s, *ctx, steps) => Action::No,
+                // 自分のターンの「〜してもよい」は、使った場合と使わない場合でターンの終わりまで先読みして比べる（rule-v6）。
+                // 手札を場外に置いて引くだけの「〜してもよい」（蛇切縄の【登場時】など）は、置ける中に安いキャラがなければ使わない。
+                YesNoFor::May { steps, .. } if level() >= 6 && s.active == me && !cheap_discard_ok(s, me, steps) => Action::No,
+                YesNoFor::May { .. } if level() >= 6 && s.active == me && LOOKAHEAD.with(|l| l.get()) == 0 => {
+                    Self::best_of(s, me, &[Action::Yes, Action::No])
+                }
+                // 先読みの中では、使った場合と使わない場合の1手先の点数で比べ、使わないほうがはっきり高いときだけ使わない。
+                // 前は先読みの中では必ず使っていたので、0アグネスタキオンをエナジーLに置いても【登場時】で自分を退場させる
+                // 前提で読み、「置いてから3ダイワスカーレットを出す」手が見えていなかった（2026-12-15 のログ）。
+                YesNoFor::May { .. } if level() >= 6 && s.active == me => {
+                    let v = |a: &Action| Self::try_main(s, me, a).map_or(f32::MIN, |(_, v)| v);
+                    if v(&Action::No) > v(&Action::Yes) + 0.01 {
+                        Action::No
+                    } else {
+                        Action::Yes
+                    }
+                }
                 YesNoFor::May { .. } | YesNoFor::PayAp { .. } | YesNoFor::ReplaceLeave { .. } => Action::Yes,
                 YesNoFor::RaidToFront { .. } => {
                     if pl.front.len() < LINE_MAX {
@@ -769,6 +883,58 @@ impl RuleAgent {
         best.1
     }
 
+    /// 自分のメインフェイズの途中の選択を試した盤面 `c` の値打ち。メインフェイズに戻るまで進めて点数を付ける。
+    /// rule-v6 からは、先読みの外なら、戻ったあと1手ずつ一番点の上がる手を選んでメインフェイズを終えるまで続ける
+    /// （ご神体を退場させて8レイド撫子を出す、のように、選んだ結果が次の手で効くことがあるため）。
+    fn main_followup(mut c: State, me: u8) -> f32 {
+        let back = Self::advance_to_main(&mut c, me);
+        if back && level() >= 6 && LOOKAHEAD.with(|l| l.get()) == 0 {
+            Self::greedy_main(c, me)
+        } else {
+            Self::value(&c, me)
+        }
+    }
+
+    /// 自分のターンの途中の判断で、`opts` を1つずつ試し、ターンの終わりまでNPCの手で進めたときの点数が一番高いもの
+    /// （同じなら前のもの）。両者の山札とライフを混ぜ直して2通りの合計で比べる（rule-v6）。
+    fn best_of(s: &State, me: u8, opts: &[Action]) -> Action {
+        const SAMPLES: u64 = 2;
+        let mut best = (f32::MIN, opts[0].clone());
+        for a in opts {
+            let mut sum = 0.0;
+            for k in 0..SAMPLES {
+                let mut c = Self::fair_clone_both(s, me, k);
+                if c.step(a).is_err() {
+                    sum = f32::MIN;
+                    break;
+                }
+                Self::play_out_my_turn(&mut c, me);
+                sum += Self::value(&c, me);
+            }
+            if sum > best.0 + 0.01 {
+                best = (sum, a.clone());
+            }
+        }
+        best.1
+    }
+
+    /// 自分のターンが終わるまで、NPCの手で進める。
+    fn play_out_my_turn(c: &mut State, me: u8) {
+        in_lookahead(|| {
+            let mut agent = RuleAgent;
+            for _ in 0..2000 {
+                if c.is_over() || c.active != me {
+                    break;
+                }
+                let legal = c.legal_actions();
+                let x = agent.choose(c, &legal);
+                if c.step(&x).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+
     /// 選択肢を1つずつ選んでみて、メインフェイズに戻ったときの点数が一番高いもの（同じなら上のもの）。
     /// 山札の順番は知らないことにするため、自分の山札とライフを混ぜ直してから試す（どの選択肢も同じ混ぜ方）。
     fn best_option(s: &State, me: u8, n: u8) -> u8 {
@@ -779,8 +945,7 @@ impl RuleAgent {
             if c.step(&Action::ChooseOption { index: i }).is_err() {
                 continue;
             }
-            Self::advance_to_main(&mut c, me);
-            let v = Self::value(&c, me);
+            let v = Self::main_followup(c, me);
             if v > best.0 + 0.01 {
                 best = (v, i);
             }
@@ -888,7 +1053,7 @@ impl RuleAgent {
 
     fn value(st: &State, me: u8) -> f32 {
         let w = Weights { life_curve: level() >= 4, ..Weights::default() };
-        eval::score(st, me, &w, energy_goal(st, me))
+        eval::score(st, me, &w, energy_goal(st, me)) + nadeko8_ready(st, me)
     }
 
     /// メインフェイズの手を先読みで選ぶ。戻り値は（このメインフェイズを終えたときの点数, 最初の1手）。
@@ -912,15 +1077,30 @@ impl RuleAgent {
             .filter_map(|a| Self::try_main(st, me, &a).map(|(c, v)| (v, c, a)))
             .collect();
         kids.sort_by(|a, b| b.0.total_cmp(&a.0));
+        if level() >= 6 {
+            // 同じことになる手（同じカードを、同じ種類の別のキャラにレイドするなど）は1つだけ読む。
+            let mut seen = Vec::new();
+            kids.retain(|(_, _, a)| {
+                let k = same_move_key(st, a);
+                if k.is_some() && seen.contains(&k) {
+                    return false;
+                }
+                seen.push(k);
+                true
+            });
+        }
         let mut best = (stop, None);
         for (i, (v, child, a)) in kids.into_iter().enumerate() {
+            // 相手のキャラのBPを下げただけの手（4レイドブラック羽川の【起動メイン】や【登場時】など）は、その場では
+            // 点が変わらなくても、続く除去を軽くすることがある。順位に関係なく続きを読む。
+            let setup = level() >= 6 && weakens_opp(st, &child, me);
             let at_main = matches!(child.decision, Decision::Main { player } if player == me) && !child.is_over();
             let total = if !at_main {
                 v
-            } else if depth > 0 && (i < SEARCH_WIDTH || (is_ap_ramp(st, &a) && ramp_on(st, me))) {
+            } else if depth > 0 && (i < SEARCH_WIDTH || setup || (is_ap_ramp(st, &a) && ramp_on(st, me))) {
                 // APカードをアクティブにするイベントは、使ったその場では点が下がるので、順位に関係なく続きを読む。
                 Self::search_from(&child, me, depth - 1).0
-            } else if depth == 0 && (i == 0 || (is_ap_ramp(st, &a) && ramp_on(st, me))) {
+            } else if depth == 0 && (i == 0 || setup || (is_ap_ramp(st, &a) && ramp_on(st, me))) {
                 Self::greedy_main(child, me)
             } else {
                 // 読まない手は、その1手の点数で比べる。
@@ -1191,8 +1371,7 @@ impl RuleAgent {
                             }
                             None => c.step(&Action::DoneSelecting).ok()?,
                         }
-                        Self::advance_to_main(&mut c, me);
-                        Some((Self::value(&c, me), o))
+                        Some((Self::main_followup(c, me), o))
                     });
                     let mut best: Option<(f32, Option<CardId>)> = None;
                     for (v, o) in tried {
@@ -1209,6 +1388,19 @@ impl RuleAgent {
                 } else if done {
                     // 自分のキャラを動かす・退場させるなどは、選ばなくてよいなら選ばない。
                     Some(Action::DoneSelecting)
+                } else {
+                    take(by(&|c| -s.bp(c)))
+                }
+            }
+            // 一番上のカードを移す先（4レイドブラック羽川のアタック終了時）。先読みでは、BPの一番低い羽川（打点になりにくい）に移す。
+            // 先読みの外では、移す先ごとにターンの終わりまで試して比べる（rule-v6）。
+            SelectFor::Transfer { .. } if level() >= 6 => {
+                if !chosen.is_empty() {
+                    return Some(Action::DoneSelecting);
+                }
+                if LOOKAHEAD.with(|l| l.get()) == 0 && s.active == me && rest.len() > 1 {
+                    let opts: Vec<Action> = rest.iter().map(|&card| Action::Select { card }).collect();
+                    Some(Self::best_of(s, me, &opts))
                 } else {
                     take(by(&|c| -s.bp(c)))
                 }
@@ -1254,7 +1446,7 @@ impl RuleAgent {
             | SelectFor::HandToTop { .. }
             | SelectFor::ProtectCost
             | SelectFor::DiscardRecord { .. } => {
-                take(by(&|c| -keep_value(s, c)))
+                take(by(&|c| -discard_keep(s, me, c, &rest)))
             }
             SelectFor::MassMove => {
                 // 006 のアタックフェイズ終了時の移動。移動フェイズと同じ考え方で組み合わせを決める。
@@ -1268,4 +1460,50 @@ impl RuleAgent {
             SelectFor::RaidTarget { .. } => take(rest.first().copied()),
         }
     }
+}
+
+/// 結果が同じになる手をまとめるための鍵（rule-v6）。まとめない手は None。
+///
+/// レイドは「出すカードの種類」と「重ねる先のキャラの種類・場所・状態」が同じなら同じ手とみなす。
+/// 手札から出す・使う手は、カードの種類と出す場所が同じなら同じ手とみなす。
+fn same_move_key(st: &State, a: &Action) -> Option<(u8, String, String, u32)> {
+    let no = |c: CardId| st.cards[c as usize].def.no.clone();
+    match *a {
+        Action::Raid { card, onto } => {
+            let o = &st.cards[onto as usize];
+            if !o.under.is_empty() || o.bp_mod != 0 || !o.grants.is_empty() || o.frozen || o.move_lock.is_some() {
+                return None;
+            }
+            Some((0, no(card), no(onto), o.area as u32 * 2 + o.rested as u32))
+        }
+        Action::Play { card, line } => Some((1, no(card), String::new(), line as u32)),
+        Action::UseEvent { card } => Some((2, no(card), String::new(), 0)),
+        _ => None,
+    }
+}
+
+/// `before` から `after` で、相手のフロントLに残っているキャラのBPが下がったか（rule-v6）。
+fn weakens_opp(before: &State, after: &State, me: u8) -> bool {
+    let opp = 1 - me as usize;
+    let down = |st: &State| -> i32 {
+        st.players[opp].front.iter().map(|&c| st.cards[c as usize].bp_mod.min(0)).sum()
+    };
+    let alive = |st: &State| st.players[opp].front.len();
+    alive(after) == alive(before) && down(after) < down(before)
+}
+
+/// 「〜してもよい」の中に一番上のカードを移す効果があるなら、移す先がいるか（rule-v6）。移す効果がなければ true。
+fn transfer_possible(s: &State, ctx: usize, steps: &[Step]) -> bool {
+    fn find(steps: &[Step]) -> Option<&crate::card::Filter> {
+        steps.iter().find_map(|st| match st {
+            Step::TransferTop { filter } => Some(filter),
+            Step::Group { steps, .. } | Step::May { steps, .. } => find(steps),
+            _ => None,
+        })
+    }
+    let Some(filter) = find(steps) else { return true };
+    let Some(x) = s.ctxs.get(ctx) else { return true };
+    let src = x.source;
+    let owner = x.controller as usize;
+    s.players[owner].front.iter().any(|&c| c != src && !s.is_raided(c) && s.matches(c, filter))
 }

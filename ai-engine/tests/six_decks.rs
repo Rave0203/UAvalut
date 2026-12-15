@@ -61,6 +61,8 @@ const NAD012: &str = "UA42BT/MGS-1-012"; // 0撫子（アクティブ）
 const NAD014: &str = "UA42BT/MGS-1-014"; // 2撫子
 const NAD015: &str = "UA42BT/MGS-1-015"; // 4レイド撫子
 const KAIJU: &str = "UA42BT/MGS-1-029"; // 解呪の儀式
+const SNAKE: &str = "UA42BT/MGS-1-027"; // 蛇切縄（フィールド）
+const NAD013: &str = "UA42BT/MGS-1-013"; // 3撫子（黄2）
 
 /// テスト用の盤面。プレイヤー0の手番、3ターン目以降（APは3枚）。
 struct T {
@@ -951,4 +953,245 @@ fn cards_put_under_the_deck_are_known_to_their_owner() {
     assert!(deck[..7].iter().all(|c| top7.contains(c)), "見た7枚は山札の下");
     assert!(top7.iter().all(|&c| t.s.cards[c as usize].known_in_deck), "山札の下に置いた7枚は知っている");
     assert!(under.iter().all(|&c| !t.s.cards[c as usize].known_in_deck), "見ていないカードは知らない");
+}
+
+// ---------- 効果を使う順番（ブラック羽川） ----------
+
+/// NPCの手でメインフェイズを最後まで進め、選んだ手を返す。
+fn npc_main(t: &mut T) -> Vec<String> {
+    use ua_engine::agent::{Agent, RuleAgent};
+    let mut npc = RuleAgent;
+    let mut log = Vec::new();
+    for _ in 0..80 {
+        if t.s.is_over() || t.s.active != 0 || !matches!(t.s.decision, Decision::Main { .. } | Decision::Select { .. } | Decision::YesNo { .. } | Decision::Choice { .. }) {
+            break;
+        }
+        let legal = t.s.legal_actions();
+        let a = npc.choose(&t.s, &legal);
+        log.push(format!("{a:?}"));
+        if a == Action::EndMain {
+            break;
+        }
+        t.s.step(&a).unwrap();
+    }
+    log
+}
+
+#[test]
+fn npc_activates_black_hanekawa4_before_raiding_black_hanekawa5() {
+    // 相手の4000を5レイドブラック羽川だけで退場させるには手札2枚（2000+1500×2）。
+    // 先に4レイドブラック羽川（MGS-1-060）の【起動メイン】でBP-1000しておけば、手札1枚で足りる。
+    let mut t = T::new();
+    t.add_n(HANE021, 0, Area::Energy, 3);
+    t.raided(BH060, HANE055, 0, Area::Front);
+    t.add(HANE055, 0, Area::Front);
+    t.add(BH061, 0, Area::Hand);
+    let fillers = t.add_n(FILLER, 0, Area::Hand, 3);
+    let target = t.add(KAM046, 1, Area::Front);
+    t.start(Phase::Main);
+    let log = npc_main(&mut t);
+    assert_eq!(t.area(target), Area::Trash, "相手の4000を退場させる: {log:?}");
+    let discarded = fillers.iter().filter(|&&c| t.area(c) == Area::Trash).count();
+    assert_eq!(discarded, 1, "手札は1枚だけ場外に置く: {log:?}");
+}
+
+/// NPCの手で、自分のターンの終わりまで進める。
+fn npc_turn(t: &mut T) -> Vec<String> {
+    use ua_engine::agent::{Agent, RuleAgent};
+    let mut npc = RuleAgent;
+    let mut log = Vec::new();
+    for _ in 0..200 {
+        if t.s.is_over() || t.s.active != 0 || matches!(t.s.decision, Decision::Halt) {
+            break;
+        }
+        let legal = t.s.legal_actions();
+        let a = npc.choose(&t.s, &legal);
+        log.push(format!("{} {a:?}", t.s.decision.kind()));
+        t.s.step(&a).unwrap();
+    }
+    log
+}
+
+#[test]
+fn npc_moves_black_hanekawa4_onto_a_weak_hanekawa_after_attacking() {
+    // 4レイドブラック羽川（MGS-2-023）のアタックが通ったあと、手札1枚を場外に置いて、まだアタックしていない1羽川の上に移す。
+    // 移ったカードはアクティブで、【登場時】のBP-1000をもう一度使い、4000でもう一度アタックできる。
+    // 1羽川（2000）のままアタックしても、3エミリア（3000）にブロックされるだけで打点にならない。
+    // 移せば、【登場時】で0パック（500）を退場させ、4000でもう一度アタックできる。
+    let mut t = T::new();
+    let (bh, _) = t.raided(BH023, HANE055, 0, Area::Front);
+    let weak = t.add(HANE055, 0, Area::Front);
+    let hand = t.add_n(FILLER, 0, Area::Hand, 2);
+    t.add(EMI026, 1, Area::Front);
+    let puck = t.add(PUCK0, 1, Area::Front);
+    t.start(Phase::Attack);
+    t.go(Action::Attack { card: bh });
+    t.go(Action::NoBlock);
+    let l = t.s.players[1].life[0];
+    t.go(Action::PickLife { card: l });
+    t.go(Action::SkipTrigger { card: l });
+    let life = t.s.players[1].life.len();
+    let log = npc_turn(&mut t);
+    assert_eq!(log.first().map(String::as_str), Some("YesNo Yes"), "アタック終了時の効果を使う: {log:?}");
+    assert!(t.s.cards[bh as usize].under.contains(&weak), "1羽川の上に移す: {log:?}");
+    assert_eq!(hand.iter().filter(|&&c| t.area(c) == Area::Trash).count(), 1, "手札は1枚だけ場外に置く: {log:?}");
+    assert_eq!(t.area(puck), Area::Trash, "【登場時】のBP-1000で0パックを退場させる: {log:?}");
+    assert_eq!(t.s.players[1].life.len(), life - 1, "4000でもう一度アタックしてダメージを与える: {log:?}");
+}
+
+#[test]
+fn npc_does_not_discard_when_black_hanekawa4_has_nowhere_to_move() {
+    // 移す先の羽川がいなければ、アタック終了時の効果を使わない（手札を捨てるだけになる）。
+    let mut t = T::new();
+    t.raided(BH023, HANE055, 0, Area::Front);
+    let hand = t.add_n(FILLER, 0, Area::Hand, 2);
+    t.start(Phase::Attack);
+    let log = npc_turn(&mut t);
+    assert!(hand.iter().all(|&c| t.area(c) != Area::Trash), "手札を捨てない: {log:?}");
+}
+
+#[test]
+fn npc_attacks_with_black_hanekawa4_first_to_move_it_later() {
+    // 上と同じ盤面を、アタックフェイズの初めから。先に4レイドブラック羽川でアタックし、1羽川はアクティブのまま残す。
+    // 相手が0パックでブロックしたら、移す必要はない（1羽川のアタックは3エミリアに止められるが、手札を残すほうがよい）。
+    let mut t = T::new();
+    let (bh, _) = t.raided(BH023, HANE055, 0, Area::Front);
+    let weak = t.add(HANE055, 0, Area::Front);
+    t.add_n(FILLER, 0, Area::Hand, 2);
+    t.add(EMI026, 1, Area::Front);
+    let puck = t.add(PUCK0, 1, Area::Front);
+    t.start(Phase::Attack);
+    let log = npc_turn(&mut t);
+    assert_eq!(log.first().map(String::as_str), Some(format!("Attack Attack {{ card: {bh} }}").as_str()), "4レイドから: {log:?}");
+    let moved = t.s.cards[bh as usize].under.contains(&weak);
+    let blocked_by_puck = log.get(1).is_some_and(|x| x == &format!("Block Block {{ card: {puck} }}"));
+    assert!(moved || blocked_by_puck, "ブロックされなければ1羽川の上に移す: {log:?}");
+    assert_eq!(t.area(puck), Area::Trash, "0パックを退場させる: {log:?}");
+}
+
+#[test]
+fn npc_breaks_goshintai_to_land_nadeko8() {
+    // エナジーLにご神体と蛇切縄。解呪の儀式でご神体を退場させて「必要エナジー-3」を選べば、8レイド撫子を出せる。
+    // 蛇切縄を退場させれば相手のキャラを1枚退場させられるが、8レイド撫子は出せない。
+    let mut t = T::new();
+    t.add(GOSHINTAI, 0, Area::Energy);
+    t.add(SNAKE, 0, Area::Energy);
+    t.add_n(NAD013, 0, Area::Energy, 2); // 黄2×2
+    t.add(NAD012, 0, Area::Front);
+    let nad8 = t.add(NAD005, 0, Area::Hand);
+    t.add(KAIJU, 0, Area::Hand);
+    t.add(KAM046, 1, Area::Front);
+    t.start(Phase::Main);
+    let log = npc_main(&mut t);
+    assert_eq!(t.area(nad8), Area::Front, "8レイド撫子を出す: {log:?}");
+}
+
+#[test]
+fn npc_puts_a_two_energy_card_to_energy_to_land_nadeko8_next_turn() {
+    // 手札に8レイド撫子・解呪の儀式・3撫子（黄2）。エナジーはご神体込みで4、このターンのAPは1。
+    // 3撫子を前線に出すより、エナジーLに置いて6にしておけば、次のターンに解呪の儀式でご神体を割って8レイド撫子を出せる。
+    let mut t = T::new();
+    t.s.players[0].deck_key = Some("yellow_nadeko");
+    t.add(GOSHINTAI, 0, Area::Energy);
+    t.add(NAD013, 0, Area::Energy);
+    t.add(NAD012, 0, Area::Energy);
+    t.add(NAD012, 0, Area::Front);
+    t.add(NAD005, 0, Area::Hand);
+    t.add(KAIJU, 0, Area::Hand);
+    let two = t.add(NAD013, 0, Area::Hand);
+    t.add_n(FILLER, 0, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Life, 4);
+    t.add(KAM046, 1, Area::Front);
+    t.s.players[0].turns = 2;
+    t.s.players[0].ap_total = 1;
+    t.s.players[0].ap_active = 1;
+    t.start(Phase::Main);
+    let log = npc_main(&mut t);
+    assert_eq!(t.area(two), Area::Energy, "3撫子をエナジーLに置く: {log:?}");
+}
+
+#[test]
+fn npc_puts_agnes_to_energy_then_plays_daiwa() {
+    // エナジー2、手札に0アグネスタキオンと3ダイワスカーレット（黄2）、APは2。
+    // 0アグネスタキオンをエナジーLに置けば（【登場時】の「退場させてもよい」は使わない）、3ダイワスカーレットを出せる。
+    // 前は先読みの中で「〜してもよい」を必ず使っていたので、置いても自分を退場させる前提で読み、何も出さずに終えていた。
+    let mut t = T::new();
+    t.add(FILLER, 0, Area::Energy); // 0ダイワスカーレット
+    t.add("UA59BT/UPD-1-089", 0, Area::Energy); // 1ダイワスカーレット
+    let agnes = t.add("UA59BT/UPD-1-068", 0, Area::Hand);
+    let daiwa = t.add("UA59BT/UPD-1-091", 0, Area::Hand);
+    t.add_n(FILLER, 0, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Life, 4);
+    t.s.players[0].turns = 3;
+    t.s.players[0].ap_total = 2;
+    t.s.players[0].ap_active = 2;
+    t.start(Phase::Main);
+    let log = npc_main(&mut t);
+    assert_eq!(t.area(agnes), Area::Energy, "0アグネスタキオンをエナジーLに置く: {log:?}");
+    assert_ne!(t.area(daiwa), Area::Hand, "3ダイワスカーレットを出す: {log:?}");
+}
+
+#[test]
+fn npc_puts_agnes_to_energy_then_plays_daiwa_with_attackers() {
+    // ログの場面（相手の盤面は空、自分の前線に3レイドウオッカと3レイドダイワスカーレット）。
+    let mut t = T::new();
+    t.add(FILLER, 0, Area::Energy);
+    t.add("UA59BT/UPD-1-089", 0, Area::Energy);
+    t.raided("UA59BT/UPD-1-071", "UA59BT/UPD-1-070", 0, Area::Front);
+    t.raided("UA59BT/UPD-1-092", FILLER, 0, Area::Front);
+    let agnes = t.add("UA59BT/UPD-1-068", 0, Area::Hand);
+    let daiwa = t.add("UA59BT/UPD-1-091", 0, Area::Hand);
+    t.add_n("UA59BT/UPD-1-092", 0, Area::Hand, 3);
+    t.add_n(FILLER, 0, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Life, 5);
+    t.s.players[0].turns = 3;
+    t.s.players[0].ap_total = 3;
+    t.s.players[0].ap_active = 2;
+    t.start(Phase::Main);
+    let log = npc_main(&mut t);
+    assert_eq!(t.area(agnes), Area::Energy, "0アグネスタキオンをエナジーLに置く: {log:?}");
+    assert_ne!(t.area(daiwa), Area::Hand, "3ダイワスカーレットを出す: {log:?}");
+}
+
+#[test]
+fn npc_does_not_discard_raid_nadeko_to_snake_rope() {
+    // 蛇切縄の【登場時】は「手札の〈千石 撫子〉1枚を場外に置いてもよい。置いたら0〜1枚引く」。
+    // 手札の撫子が4レイド撫子だけなら使わない（低エナの撫子がいるときくらいしか使わない。ユーザーの指摘 2026-12-15）。
+    let mut t = T::new();
+    t.s.players[0].deck_key = Some("yellow_nadeko");
+    t.add_n(NAD013, 0, Area::Energy, 2);
+    t.add(SNAKE, 0, Area::Hand);
+    let raid4 = t.add(NAD015, 0, Area::Hand);
+    t.add_n(FILLER, 0, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Life, 4);
+    t.s.players[0].turns = 3;
+    t.s.players[0].ap_total = 1;
+    t.s.players[0].ap_active = 1;
+    t.start(Phase::Main);
+    let log = npc_main(&mut t);
+    assert_ne!(t.area(raid4), Area::Trash, "4レイド撫子は場外に置かない: {log:?}");
+}
+
+#[test]
+fn npc_discards_extra_copies_of_far_off_cards_first() {
+    // エナジー1で、手札の上限を超えた。8レイド撫子は2枚あるので1枚捨ててよいが、0撫子はエナジーを伸ばすので残す。
+    let mut t = T::new();
+    t.s.players[0].deck_key = Some("yellow_nadeko");
+    t.add(NAD012, 0, Area::Energy);
+    let nad8 = t.add_n(NAD005, 0, Area::Hand, 2);
+    let cheap = t.add(NAD012, 0, Area::Hand);
+    t.add_n(KAIJU, 0, Area::Hand, 6);
+    t.add_n(FILLER, 0, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Deck, 10);
+    t.add_n(FILLER, 1, Area::Life, 4);
+    t.s.players[0].ap_total = 0;
+    t.s.players[0].ap_active = 0;
+    t.start(Phase::End);
+    let log = npc_turn(&mut t);
+    assert_eq!(t.area(cheap), Area::Hand, "0撫子は残す: {log:?}");
+    assert_eq!(nad8.iter().filter(|&&c| t.area(c) != Area::Hand).count(), 1, "8レイド撫子を1枚手放す: {log:?}");
 }

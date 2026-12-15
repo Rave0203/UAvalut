@@ -137,7 +137,7 @@ print("勝ったのは", g.winner)
 | `g.legal_actions()` | 選べる行動（人が読める文字。ログ用） |
 | `g.observe(player)` | 観測（globals、tokens、actions） |
 | `g.step(index)` | `legal_actions()` の index 番目で1手進める |
-| `g.npc_action(level=None)` | ルールで動くNPCが選ぶ番号。level は版（2〜5、省略すると最新の rule-v5）。模倣学習の教材に使う |
+| `g.npc_action(level=None)` | ルールで動くNPCが選ぶ番号。level は版（2〜6、省略すると最新の rule-v6）。模倣学習の教材に使う |
 | `g.copy()` | 盤面を複製する（探索に使う） |
 | `deck_names()`、`card_kinds()` | デッキの名前、カードの種類（番号と名前） |
 | `TOKEN_DIM`、`ACTION_DIM`、`GLOBAL_DIM`、`ACTION_TYPES` | 観測の大きさ |
