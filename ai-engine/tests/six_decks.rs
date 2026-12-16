@@ -42,6 +42,7 @@ const SUB069: &str = "UA40BT/REZ-1-069"; // 1スバル
 const KINSHO: &str = "UA40BT/REZ-1-094"; // 3禁書庫（フィールド）
 const BEA077: &str = "UA40BT/REZ-1-077"; // 3レイドベアトリス
 const ELMINYA: &str = "UA40BT/REZ-1-096"; // エル・ミーニャ
+const BEA076: &str = "UA40BT/REZ-1-076"; // 2ベアトリス（手札を山札の上へ）
 // 物語 紫
 const BH061: &str = "UA42BT/MGS-1-061"; // 5レイドブラック羽川
 const BH023: &str = "EX18BT/MGS-2-023"; // 4レイドブラック羽川（MGS-2-023）
@@ -982,6 +983,25 @@ fn observation_shows_cards_put_under_the_deck_only_to_their_owner() {
     let n = t.s.players[0].deck.len() as i64;
     assert_eq!(pos, (n - 7..n).collect::<Vec<_>>(), "山札の下の7枚が、山札の一番下の7枚として入る");
     assert!(known_deck_rows(&t.s, 1, 1.0).is_empty(), "相手は見ていないので、相手の観測には入らない");
+}
+
+#[test]
+fn observation_shows_a_hand_card_put_on_the_deck_only_to_its_owner() {
+    // 2ベアトリス（REZ-1-076）の【起動メイン】で、手札を1枚山札の上に置く。手札は相手に見えないので、相手の観測には入らない。
+    let mut t = T::new();
+    t.add_n(FILLER, 0, Area::Deck, 5);
+    let bea = t.add(BEA076, 0, Area::Front);
+    let card = t.add(FILLER, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::Activate { card: bea, ability: 0 });
+    t.go(Action::Select { card });
+    t.settle();
+    assert_eq!(t.area(card), Area::Deck);
+    assert!(!t.s.cards[card as usize].public_in_deck);
+    let mine = known_deck_rows(&t.s, 0, 0.0);
+    assert_eq!(mine.len(), 1);
+    assert_eq!(mine[0].1, 0, "山札の一番上");
+    assert!(known_deck_rows(&t.s, 1, 1.0).is_empty(), "相手の観測には入らない");
 }
 
 #[test]

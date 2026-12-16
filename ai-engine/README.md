@@ -23,6 +23,7 @@
 | [docs/dsl.md](docs/dsl.md) | cards.json の書き方 |
 | [docs/testcases.md](docs/testcases.md) | テストケースの書き方 |
 | [docs/actions-and-log.md](docs/actions-and-log.md) | AIが選ぶ行動の表し方と、対戦ログに残す項目 |
+| [docs/roadmap.md](docs/roadmap.md) | 今後の実装計画。学習の手順の進み具合、NPC の今の状態、これからの順番 |
 | `src/engine/` | ルール処理の本体。`legal_actions()` で選べる行動をもらい、`step()` で1手進める |
 | `src/card.rs`、`src/testcase.rs` | cards.json とテストケースを読み込む型 |
 | `src/log.rs` | 対戦ログと、ログからの再生 |
