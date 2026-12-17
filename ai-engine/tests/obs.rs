@@ -7,11 +7,19 @@ use ua_engine::rng::Rng;
 
 /// プレイヤー `p` の見えないカード（手札、山札、ライフ、見ている途中のカード）の中身を入れ替える。
 /// 枚数は変えない。`with_hand` が false なら手札は入れ替えない（自分の手札は自分に見えるため）。
+/// 山札で位置を知っているカードは動かさない。`with_hand` が false（自分のカード）なら自分が置いたもの、
+/// true（相手のカード）なら両者に見える場所から置いたものだけを、知っているカードとして残す。
 fn shuffle_hidden(s: &mut State, p: usize, with_hand: bool, seed: u64) {
+    let keep = |s: &State, c: CardId| {
+        let inst = &s.cards[c as usize];
+        if with_hand { inst.public_in_deck } else { inst.known_in_deck }
+    };
     let pl = &s.players[p];
+    let old_deck: Vec<(CardId, bool)> = pl.deck.iter().map(|&c| (c, keep(s, c))).collect();
+    let free_deck: Vec<CardId> = pl.deck.iter().copied().filter(|&c| !keep(s, c)).collect();
     let zones: Vec<(Area, usize)> = [
         (Area::Hand, if with_hand { pl.hand.len() } else { 0 }),
-        (Area::Deck, pl.deck.len()),
+        (Area::Deck, free_deck.len()),
         (Area::Life, pl.life.len()),
         (Area::Looking, if with_hand { pl.looking.len() } else { 0 }),
     ]
@@ -21,7 +29,7 @@ fn shuffle_hidden(s: &mut State, p: usize, with_hand: bool, seed: u64) {
         all.extend(&pl.hand);
         all.extend(&pl.looking);
     }
-    all.extend(&pl.deck);
+    all.extend(&free_deck);
     all.extend(&pl.life);
     Rng::new(seed).shuffle(&mut all);
     let mut it = all.into_iter();
@@ -33,7 +41,10 @@ fn shuffle_hidden(s: &mut State, p: usize, with_hand: bool, seed: u64) {
         let pl = &mut s.players[p];
         match area {
             Area::Hand if with_hand => pl.hand = cards,
-            Area::Deck => pl.deck = cards,
+            Area::Deck => {
+                let mut free = cards.into_iter();
+                pl.deck = old_deck.iter().map(|&(c, kept)| if kept { c } else { free.next().unwrap() }).collect();
+            }
             Area::Life => pl.life = cards,
             Area::Looking if with_hand => pl.looking = cards,
             _ => {}
@@ -44,9 +55,23 @@ fn shuffle_hidden(s: &mut State, p: usize, with_hand: bool, seed: u64) {
 
 #[test]
 fn observation_hides_what_the_player_cannot_see() {
-    let decks = ua_engine::db::default_pair();
+    let checked = hides_with(ua_engine::db::default_pair(), 40);
+    assert!(checked > 500, "確かめた場面が少なすぎます: {checked}");
+}
+
+/// 山札の上や下にカードを置く効果のあるデッキ（物語 黄と紫）でも確かめる。
+/// 自分が置いたカードと、両者に見える場所から置いたカードは観測に入るので、そのカードは入れ替えない。
+#[test]
+fn observation_hides_what_the_player_cannot_see_with_deck_placing_effects() {
+    use ua_engine::db::deck;
+    let checked = hides_with([deck("yellow_nadeko"), deck("purple_hanekawa")], 30);
+    assert!(checked > 300, "確かめた場面が少なすぎます: {checked}");
+}
+
+/// ランダム同士で `games` 試合し、7手ごとに両者の観測を確かめる。確かめた場面の数を返す。
+fn hides_with(decks: [Vec<String>; 2], games: u64) -> usize {
     let mut checked = 0;
-    for seed in 0..40u64 {
+    for seed in 0..games {
         let mut s = State::new_game([&decks[0], &decks[1]], (seed % 2) as u8, Config::default(), seed);
         let mut agents = [RandomAgent(Rng::new(seed ^ 1)), RandomAgent(Rng::new(seed ^ 2))];
         let mut n = 0u64;
@@ -69,7 +94,7 @@ fn observation_hides_what_the_player_cannot_see() {
             n += 1;
         }
     }
-    assert!(checked > 500, "確かめた場面が少なすぎます: {checked}");
+    checked
 }
 
 /// 相手が決める場面では、場面の種類と細かい中身（選ぶ枚数や目的）を観測に入れない。

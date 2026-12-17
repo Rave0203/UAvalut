@@ -3,6 +3,7 @@
 //! 説明は docs/observation.md。要点は次のとおり。
 //! - 観測は `globals`（盤面全体の数字）と `tokens`（見えるカード1枚につき1行）の2つ。
 //! - 相手の手札、両者の山札とライフの中身、相手が見ている山札のカードは入れない。枚数だけ入れる。
+//!   ただし、効果で山札の上や下に置いて位置を知っているカードは入れる（自分のカードと、相手のカードのうち両者に見える場所から置いたもの）。
 //! - 行動は `legal_actions()` の並びのまま。行動ごとに、どのトークン（カード）を指すかなどの特徴を付ける。
 //!   カードを内部の番号（CardId）では指さない。番号から相手の手札の中身が分かってしまうため。
 
@@ -38,6 +39,9 @@ pub mod zone {
     pub const STACK: f32 = 8.0;
     /// 場のキャラの下に裏向きで置かれたカード。相手のものは種類を -1 にして、枚数だけ分かるようにする（A17）。
     pub const FACE_DOWN: f32 = 9.0;
+    /// 山札の中で、置き場所を知っているカード（効果で山札の上や下に置いたカード）。列3は山札の上から何枚目か（0が次に引くカード）。
+    /// 自分のカードは自分が置いたものすべて、相手のカードは両者に見える場所から置いたものだけ。山札を混ぜると忘れる。
+    pub const DECK: f32 = 10.0;
 }
 
 /// 行動の種類の番号（actions の列0）。`Action` の並びと同じ。
@@ -209,6 +213,14 @@ pub fn observe(s: &State, player: u8) -> Observation {
         }
         for (i, &c) in p.stack.iter().enumerate() {
             push(c, zone::STACK, i, &mut tokens, &mut ids);
+        }
+        // 山札は一番上が並びの最後。上から数えた位置にする。
+        let mine = std::ptr::eq(p, pl[0]);
+        for (i, &c) in p.deck.iter().enumerate().rev() {
+            let inst = &s.cards[c as usize];
+            if (mine && inst.known_in_deck) || inst.public_in_deck {
+                push(c, zone::DECK, p.deck.len() - 1 - i, &mut tokens, &mut ids);
+            }
         }
     }
     // 山札の上から見ているカードは、見ている本人にだけ見える。

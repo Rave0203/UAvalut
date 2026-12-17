@@ -42,6 +42,7 @@ const SUB069: &str = "UA40BT/REZ-1-069"; // 1スバル
 const KINSHO: &str = "UA40BT/REZ-1-094"; // 3禁書庫（フィールド）
 const BEA077: &str = "UA40BT/REZ-1-077"; // 3レイドベアトリス
 const ELMINYA: &str = "UA40BT/REZ-1-096"; // エル・ミーニャ
+const BEA076: &str = "UA40BT/REZ-1-076"; // 2ベアトリス（手札を山札の上へ）
 // 物語 紫
 const BH061: &str = "UA42BT/MGS-1-061"; // 5レイドブラック羽川
 const BH023: &str = "EX18BT/MGS-2-023"; // 4レイドブラック羽川（MGS-2-023）
@@ -49,6 +50,7 @@ const GOSHUJIN: &str = "EX18BT/MGS-2-024"; // ご主人に最後のご奉仕に�
 const BH060: &str = "UA42BT/MGS-1-060"; // 4レイドブラック羽川（MGS-1-060）
 const KUIKOROSU: &str = "UA42BT/MGS-1-063"; // 食い殺されたいのかにゃん？
 const HITAGI3: &str = "EX18BT/MGS-2-019"; // 3ひたぎ
+const HITAGI0: &str = "EX18BT/MGS-2-020"; // 0ひたぎ
 const HANE021: &str = "EX18BT/MGS-2-021"; // 3羽川（アクティブ）
 const HANE059: &str = "UA42BT/MGS-1-059"; // 2羽川
 const HANE055: &str = "UA42BT/MGS-1-055"; // 1羽川
@@ -954,6 +956,69 @@ fn cards_put_under_the_deck_are_known_to_their_owner() {
     assert!(deck[..7].iter().all(|c| top7.contains(c)), "見た7枚は山札の下");
     assert!(top7.iter().all(|&c| t.s.cards[c as usize].known_in_deck), "山札の下に置いた7枚は知っている");
     assert!(under.iter().all(|&c| !t.s.cards[c as usize].known_in_deck), "見ていないカードは知らない");
+}
+
+/// 観測で、山札の中の `zone::DECK` の行を（種類, 上から何枚目か）で並べる。
+fn known_deck_rows(s: &State, p: u8, owner: f32) -> Vec<(i64, i64)> {
+    let o = ua_engine::obs::observe(s, p);
+    o.tokens
+        .iter()
+        .filter(|r| r[2] == ua_engine::obs::zone::DECK && r[1] == owner)
+        .map(|r| (r[0] as i64, r[3] as i64))
+        .collect()
+}
+
+#[test]
+fn observation_shows_cards_put_under_the_deck_only_to_their_owner() {
+    // 0撫子の【登場時】で見た7枚を山札の下へ置く。持ち主の観測には位置つきで入り、相手の観測には入らない。
+    let mut t = T::new();
+    t.add_n(FILLER, 0, Area::Deck, 3);
+    t.add_n(KAM042, 0, Area::Deck, 7);
+    let nad = t.add(NAD012, 0, Area::Hand);
+    t.start(Phase::Main);
+    assert!(known_deck_rows(&t.s, 0, 0.0).is_empty(), "最初はどれも入らない");
+    t.go(Action::Play { card: nad, line: Line::Front });
+    t.settle();
+    let mut pos: Vec<i64> = known_deck_rows(&t.s, 0, 0.0).into_iter().map(|(_, p)| p).collect();
+    pos.sort();
+    let n = t.s.players[0].deck.len() as i64;
+    assert_eq!(pos, (n - 7..n).collect::<Vec<_>>(), "山札の下の7枚が、山札の一番下の7枚として入る");
+    assert!(known_deck_rows(&t.s, 1, 1.0).is_empty(), "相手は見ていないので、相手の観測には入らない");
+}
+
+#[test]
+fn observation_shows_a_hand_card_put_on_the_deck_only_to_its_owner() {
+    // 2ベアトリス（REZ-1-076）の【起動メイン】で、手札を1枚山札の上に置く。手札は相手に見えないので、相手の観測には入らない。
+    let mut t = T::new();
+    t.add_n(FILLER, 0, Area::Deck, 5);
+    let bea = t.add(BEA076, 0, Area::Front);
+    let card = t.add(FILLER, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::Activate { card: bea, ability: 0 });
+    t.go(Action::Select { card });
+    t.settle();
+    assert_eq!(t.area(card), Area::Deck);
+    assert!(!t.s.cards[card as usize].public_in_deck);
+    let mine = known_deck_rows(&t.s, 0, 0.0);
+    assert_eq!(mine.len(), 1);
+    assert_eq!(mine[0].1, 0, "山札の一番上");
+    assert!(known_deck_rows(&t.s, 1, 1.0).is_empty(), "相手の観測には入らない");
+}
+
+#[test]
+fn observation_shows_a_field_card_put_on_the_deck_to_both_players() {
+    // 0ひたぎの【起動メイン】で、場の自分を山札の上に置く。場から置いたので、両者の観測に入る。
+    let mut t = T::new();
+    t.add_n(FILLER, 0, Area::Deck, 5);
+    let hitagi = t.add(HITAGI0, 0, Area::Energy);
+    t.start(Phase::Main);
+    t.go(Action::Activate { card: hitagi, ability: 0 });
+    t.settle();
+    assert_eq!(t.area(hitagi), Area::Deck);
+    let mine = known_deck_rows(&t.s, 0, 0.0);
+    assert_eq!(mine.len(), 1);
+    assert_eq!(mine[0].1, 0, "山札の一番上");
+    assert_eq!(known_deck_rows(&t.s, 1, 1.0), mine, "相手の観測にも同じ行が入る");
 }
 
 // ---------- 効果を使う順番（ブラック羽川） ----------
