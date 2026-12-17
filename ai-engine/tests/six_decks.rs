@@ -63,6 +63,7 @@ const NAD015: &str = "UA42BT/MGS-1-015"; // 4レイド撫子
 const KAIJU: &str = "UA42BT/MGS-1-029"; // 解呪の儀式
 const SNAKE: &str = "UA42BT/MGS-1-027"; // 蛇切縄（フィールド）
 const NAD013: &str = "UA42BT/MGS-1-013"; // 3撫子（黄2）
+const ARARAGI3: &str = "UA42BT/MGS-1-001"; // 3阿良々木 暦（黄2）
 
 /// テスト用の盤面。プレイヤー0の手番、3ターン目以降（APは3枚）。
 struct T {
@@ -1194,4 +1195,49 @@ fn npc_discards_extra_copies_of_far_off_cards_first() {
     let log = npc_turn(&mut t);
     assert_eq!(t.area(cheap), Area::Hand, "0撫子は残す: {log:?}");
     assert_eq!(nad8.iter().filter(|&&c| t.area(c) != Area::Hand).count(), 1, "8レイド撫子を1枚手放す: {log:?}");
+}
+
+// ---------- 8レイド撫子を出す手順を探す（実験。src/nadeko_plan.rs） ----------
+
+#[test]
+fn nadeko_plan_finds_a_six_step_line_to_land_nadeko8() {
+    // エナジーLは 0撫子・ご神体・蛇切縄 で3。手札に 3暦×2 と 8レイド撫子。
+    // 3暦をエナジーLに置く → 満杯のエナジーLに2枚目の3暦を置く（1枚リムーブ）→ 3暦の【登場時】でご神体を割る
+    // → 必要エナジー-3 → 0撫子に8レイド撫子をレイド、で出せる。途中の手は点数が下がるので、先読みでは見つからない。
+    let mut t = T::new();
+    t.s.players[0].deck_key = Some("yellow_nadeko");
+    let base = t.add(NAD012, 0, Area::Energy);
+    t.add(GOSHINTAI, 0, Area::Energy);
+    t.add(SNAKE, 0, Area::Energy);
+    t.add_n(ARARAGI3, 0, Area::Hand, 2);
+    let nad8 = t.add(NAD005, 0, Area::Hand);
+    t.add(KAM046, 1, Area::Front);
+    t.start(Phase::Main);
+    let plan = ua_engine::nadeko_plan::full_plan(&t.s, 0, 20_000).expect("手順が見つかる");
+    assert!(matches!(plan.last(), Some(Action::Raid { card, onto }) if *card == nad8 && *onto == base), "最後は8レイド撫子のレイド: {plan:?}");
+    for a in &plan {
+        t.go(a.clone());
+    }
+    assert!(t.s.is_raided(nad8), "手順どおりに進めると8レイド撫子が場に出る");
+}
+
+#[test]
+fn nadeko_plan_does_not_use_cards_it_has_not_seen() {
+    // エナジーは ご神体・3撫子（黄2）・0撫子×2 で5。手札に8レイド撫子と解呪の儀式。黄2がもう1枚あれば出せる。
+    // 黄2が山札の一番上にあると、解呪の儀式でご神体を割ったときに引けるが、まだ見ていないカードなので当てにしない。
+    let board = |g2_in_hand: bool| {
+        let mut t = T::new();
+        t.s.players[0].deck_key = Some("yellow_nadeko");
+        t.add(NAD012, 0, Area::Front);
+        t.add(GOSHINTAI, 0, Area::Energy);
+        t.add(NAD013, 0, Area::Energy);
+        t.add_n(NAD012, 0, Area::Energy, 2);
+        t.add(NAD005, 0, Area::Hand);
+        t.add(KAIJU, 0, Area::Hand);
+        t.add(NAD013, 0, if g2_in_hand { Area::Hand } else { Area::Deck });
+        t.start(Phase::Main);
+        t
+    };
+    assert!(ua_engine::nadeko_plan::full_plan(&board(false).s, 0, 20_000).is_none(), "見ていないカードを当てにしない");
+    assert!(ua_engine::nadeko_plan::full_plan(&board(true).s, 0, 20_000).is_some(), "同じカードが手札にあれば手順になる");
 }
