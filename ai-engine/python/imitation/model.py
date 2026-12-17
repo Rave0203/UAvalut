@@ -22,6 +22,9 @@ N_COLORS = 5
 # actions の列
 A_TYPE, A_CARD, A_ONTO, A_LINE, A_NUM, A_LIFE = range(6)
 N_ACTION_TYPES = 25
+# globals の43番は「このターンに最後に手札から使ったカードの種類（番号+1、なければ0）」。
+# 数としてではなく、カードの種類として扱う（kind の埋め込みの番号と同じ並び）。
+G_LAST_USED = 43
 
 
 class Net(nn.Module):
@@ -61,7 +64,10 @@ class Net(nn.Module):
             + self.color(t[..., COLOR].long().clamp(0, N_COLORS - 1))
             + self.num(self._numeric(t))
         )
-        g = self.glob(gl).unsqueeze(1)
+        last = gl[:, G_LAST_USED].long().clamp(0, self.n_kinds)
+        gl = gl.clone()
+        gl[:, G_LAST_USED] = 0.0
+        g = (self.glob(gl) + self.kind(last)).unsqueeze(1)
         h = torch.cat([g, x], dim=1)
         pad = torch.cat([torch.zeros_like(tok_mask[:, :1]), ~tok_mask], dim=1)  # True が埋めた行
         h = self.norm(self.encoder(h, src_key_padding_mask=pad))

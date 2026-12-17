@@ -41,10 +41,10 @@ def replay(game):
         if g.is_over:
             raise RuntimeError("記録より先に試合が終わった（教材を作ったときとエンジンが違う）")
         p = g.current_player
+        if len(g.legal_actions()) != n:
+            raise RuntimeError("選べる行動の数が記録と違う（教材を作ったときとエンジンが違う）")
         if n > 1:
             gl, tok, act = g.observe(p)
-            if len(act) != n:
-                raise RuntimeError("選べる行動の数が記録と違う（教材を作ったときとエンジンが違う）")
             won = 0.5 if winner is None else float(winner == p)
             yield (
                 np.asarray(gl, dtype=np.float32),

@@ -9,6 +9,7 @@ NPC と同じ行動を選べた割合（一致率）と、勝ち負けの当た�
 
 import argparse
 import math
+import random
 import time
 
 import torch
@@ -51,7 +52,8 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     games = load_games(args.games)
     if args.max_games:
-        games = games[: args.max_games]
+        # 教材は組み合わせの順に並んでいるので、先頭から取るとデッキが偏る。無作為に選ぶ。
+        games = random.Random(0).sample(games, min(args.max_games, len(games)))
     train_games, valid_games = split_games(games)
     print(f"試合: 学習用 {len(train_games)}、確かめ用 {len(valid_games)}。使う装置: {device}")
 
