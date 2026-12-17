@@ -21,10 +21,10 @@ impl CardDb {
 
 static DB: OnceLock<CardDb> = OnceLock::new();
 
-/// `data/cards.json` を読み込む（2回目以降は読み込み済みのものを返す）。
+/// 埋め込んだ `data/cards.json` を読み込む（2回目以降は読み込み済みのものを返す）。
 pub fn card_db() -> &'static CardDb {
     DB.get_or_init(|| {
-        let file: CardFile = crate::load_json(&crate::engine_dir().join("data/cards.json"))
+        let file: CardFile = crate::parse_embedded("cards.json", crate::data::CARDS_JSON)
             .unwrap_or_else(|e| panic!("{e}"));
         let by_no = file.cards.iter().enumerate().map(|(i, c)| (c.no.clone(), i)).collect();
         CardDb { cards: file.cards, by_no }
@@ -61,9 +61,9 @@ pub fn deck_key(cards: &[String]) -> Option<&'static str> {
     all.iter().find(|(_, list)| *list == mine).map(|(name, _)| name.as_str())
 }
 
-/// `data/decks.json` のデッキすべてを、名前の順に、カード50枚の番号の並びとして返す。
+/// 埋め込んだ `data/decks.json` のデッキすべてを、名前の順に、カード50枚の番号の並びとして返す。
 pub fn decks() -> Vec<(String, Vec<String>)> {
-    let value: serde_json::Value = crate::load_json(&crate::engine_dir().join("data/decks.json"))
+    let value: serde_json::Value = crate::parse_embedded("decks.json", crate::data::DECKS_JSON)
         .unwrap_or_else(|e| panic!("{e}"));
     let mut out = Vec::new();
     for (name, list) in value.as_object().expect("decks.json はオブジェクト") {
