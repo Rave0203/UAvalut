@@ -103,7 +103,7 @@ impl Search {
                 let mut seen: Vec<(u8, &str, u8, &str)> = Vec::new();
                 for a in &legal {
                     let (prio, key) = match a {
-                        Action::Raid { card, onto } if is(s, *card, NADEKO8) => (0, (0, no(*card), s.cards[*onto as usize].area as u8, no(*onto))),
+                        Action::Raid { card, onto } if is(s, *card, NADEKO8) && self.known[*card as usize] => (0, (0, no(*card), s.cards[*onto as usize].area as u8, no(*onto))),
                         Action::UseEvent { card } if self.known[*card as usize] => {
                             if is(s, *card, TASHINAMI) {
                                 if rested_ap == 0 {
