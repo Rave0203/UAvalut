@@ -1,7 +1,10 @@
-"""教材（gen_games.py が書いた対戦の記録）をなぞり直して、学習用の場面を作る。
+"""教材（gen_games.py と dagger.py が書いた対戦の記録）をなぞり直して、学習用の場面を作る。
 
 1つの場面は、決める番のプレイヤーから見た観測と、NPC が選んだ行動の番号、その試合に勝ったかどうか。
 選べる行動が1つしかない場面は、学ぶことがないので入れない。
+
+dagger.py の記録（DAgger の教材）は、実際に打った手（actions）と、NPC ならこう打つという手（labels）が別になっている。
+盤面は actions で進め、当てる答えには labels を使う。
 """
 
 import json
@@ -12,9 +15,28 @@ import numpy as np
 import ua_engine
 
 
+# 「勝ち負けを当てる学習に使わない場面」の印（replay が返す won の値）。
+NO_VALUE = -1.0
+
+
 def load_games(path):
     with open(path, encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
+
+
+def is_dagger(game):
+    """dagger.py が書いた記録（モデルが打ち、NPC の手を答えとして付けたもの）か。"""
+    return "labels" in game
+
+
+def sample_games(games, max_games):
+    """試しに動かすときに、使う試合の数を絞る。`max_games` が None なら全部使う。
+
+    教材は組み合わせの順に並んでいるので、先頭から取るとデッキが偏る。無作為に選ぶ。
+    """
+    if not max_games:
+        return list(games)
+    return random.Random(0).sample(games, min(max_games, len(games)))
 
 
 def split_games(games, valid_ratio=0.05, seed=0):
@@ -25,33 +47,62 @@ def split_games(games, valid_ratio=0.05, seed=0):
     return games[n_valid:], games[:n_valid]
 
 
+def load_split(paths, max_games=None):
+    """教材のファイルを読み、学習用と確かめ用の試合に分けて返す。`paths` はファイル名1つか、その並び。
+
+    分けるのはファイルごと。DAgger の教材を足しても、前からある教材の確かめ用の試合は変わらない。
+    全部まとめてから分けると、前のモデルが学習で見た試合が確かめ用に混ざり、一致率が高く出てしまう。
+    `max_games` もファイルごとに数える。
+    """
+    if isinstance(paths, str):
+        paths = [paths]
+    train, valid = [], []
+    for path in paths:
+        t, v = split_games(sample_games(load_games(path), max_games))
+        train += t
+        valid += v
+    return train, valid
+
+
 def replay(game):
     """1試合をなぞり直し、場面を1つずつ返す。
 
-    返すもの: (globals, tokens, actions, label, won)
+    返すもの: (globals, tokens, actions, label, won, deck)
         globals: float32 (GLOBAL_DIM,)
         tokens: float32 (トークン数, TOKEN_DIM)
         actions: int64 (行動数, ACTION_DIM)
         label: NPC が選んだ行動の番号
-        won: 決める番のプレイヤーが勝ったら 1.0、負けたら 0.0、決まらなければ 0.5
+        won: 決める番のプレイヤーが勝ったら 1.0、負けたら 0.0、決まらなければ 0.5。
+            DAgger の記録では NO_VALUE（モデルが打った試合の勝ち負けは、NPC 同士の勝ち負けと意味が違うので、学習に使わない）
+        deck: 決める番のプレイヤーのデッキの名前（診断で使う）
     """
     g = ua_engine.Game(seed=game["seed"], first=game["first"], deck0=game["deck0"], deck1=game["deck1"])
     winner = game["winner"]
-    for i, n in zip(game["actions"], game["n_legal"]):
+    dagger = is_dagger(game)
+    labels = game["labels"] if dagger else game["actions"]
+    if not (len(game["actions"]) == len(labels) == len(game["n_legal"])):
+        raise RuntimeError("記録の actions、labels、n_legal の長さが合わない")
+    for i, label, n in zip(game["actions"], labels, game["n_legal"]):
         if g.is_over:
             raise RuntimeError("記録より先に試合が終わった（教材を作ったときとエンジンが違う）")
         p = g.current_player
         if len(g.legal_actions()) != n:
             raise RuntimeError("選べる行動の数が記録と違う（教材を作ったときとエンジンが違う）")
         if n > 1:
+            if not 0 <= label < n:
+                raise RuntimeError("答えの番号が、選べる行動の数を超えている")
             gl, tok, act = g.observe(p)
-            won = 0.5 if winner is None else float(winner == p)
+            if dagger:
+                won = NO_VALUE
+            else:
+                won = 0.5 if winner is None else float(winner == p)
             yield (
                 np.asarray(gl, dtype=np.float32),
                 np.asarray(tok, dtype=np.float32).reshape(-1, ua_engine.TOKEN_DIM),
                 np.asarray(act, dtype=np.int64).reshape(-1, ua_engine.ACTION_DIM),
-                i,
+                label,
                 won,
+                game["deck0"] if p == 0 else game["deck1"],
             )
         g.step(i)
 
