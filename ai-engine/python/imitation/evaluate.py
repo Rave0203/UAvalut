@@ -30,8 +30,42 @@ def load(path, device):
     return net
 
 
-def model_action(net, game, player, device):
+# 観測の行動の種類（docs/observation.md）: 2 は「移動する」の切り替え、3 は「移動を確定」。
+TOGGLE_MOVE, CONFIRM_MOVES = 2, 3
+
+
+class MoveGuard:
+    """移動フェイズで、モデルが同じカードの「移動する」を付けたり外したりし続けないようにする。
+
+    モデルはいつも点数が一番高い手を選ぶので、付けた状態と外した状態の点数が入れ替わると、
+    「移動を確定」を選ばずに同じ切り替えを繰り返し、試合が終わらなくなる（DAgger の3回目で起きた）。
+    そこで、1回の移動フェイズの中では、同じカードの切り替えは1回だけにする。
+    NPC も1枚につき1回しか切り替えないので、NPC の手を真似るうえで困ることはない。
+    1試合で、モデルが打つプレイヤーごとに1つ作る。移動フェイズは1ターンに1回なので、ターンが変わったら忘れる。
+    """
+
+    def __init__(self):
+        self.turn = None
+        self.toggled = set()
+
+    def banned(self, turn, types):
+        """選べない行動の番号。移動フェイズでなければ空。"""
+        if turn != self.turn:
+            self.turn, self.toggled = turn, set()
+        if CONFIRM_MOVES not in types:
+            return set()
+        return self.toggled
+
+    def chose(self, types, i):
+        if types[i] == TOGGLE_MOVE:
+            # 移動フェイズの中では、候補のカードの並びは変わらないので、番号で覚えられる。
+            self.toggled.add(i)
+
+
+def model_action(net, game, player, device, guard=None):
+    """モデルに手を選ばせる。`guard`（MoveGuard）を渡すと、移動の切り替えの繰り返しを防ぐ。"""
     gl, tok, act = game.observe(player)
+    types = [int(a[0]) for a in np.asarray(act, dtype=np.int64).reshape(-1, ua_engine.ACTION_DIM)]
     if len(act) == 1:
         return 0
     s = (
@@ -44,7 +78,16 @@ def model_action(net, game, player, device):
     gl, tok, tm, act, am, _, _ = to_tensors(collate([s]), device)
     with torch.no_grad():
         logits, _ = net(gl, tok, tm, act, am)
-    return int(logits[0].argmax())
+    scores = logits[0]
+    if guard is not None:
+        banned = guard.banned(game.turn, types)
+        if banned:
+            scores = scores.clone()
+            scores[list(banned)] = float("-inf")
+    i = int(scores.argmax())
+    if guard is not None:
+        guard.chose(types, i)
+    return i
 
 
 def main():
@@ -67,9 +110,10 @@ def main():
         for j in range(args.games_per_pair):
             g = ua_engine.Game(seed=args.seed_base + k * 1000 + j, first=j % 2, deck0=d0, deck1=d1)
             # モデルはいつもプレイヤー0（deck0）。デッキの組み合わせは permutations で両方向を回る。
+            guard = MoveGuard()
             while not g.is_over:
                 p = g.current_player
-                i = model_action(net, g, p, device) if p == 0 else g.npc_action(args.level)
+                i = model_action(net, g, p, device, guard) if p == 0 else g.npc_action(args.level)
                 g.step(i)
             won = g.winner == 0
             wins += won
