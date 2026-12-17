@@ -28,6 +28,8 @@
 | `src/engine/` | ルール処理の本体。`legal_actions()` で選べる行動をもらい、`step()` で1手進める |
 | `src/card.rs`、`src/testcase.rs` | cards.json とテストケースを読み込む型 |
 | `src/log.rs` | 対戦ログと、ログからの再生 |
+| `src/prompt.rs` | いま聞いている問いかけの元になった効果と、処理を待っている効果の読み取り口（サイトの画面に出すため） |
+| `src/version.rs`、`build.rs` | エンジンのコードとカードデータの版（試合の記録に残すため） |
 | `src/agent.rs` | 手を選ぶ部品。ランダムと、ルールで動くNPC（考え方は [docs/npc.md](docs/npc.md)） |
 | `src/bin/selfplay.rs` | ランダムに手を選ぶ自己対戦。対戦ログも書き出せる（下記） |
 | `src/bin/logstats.rs` | 対戦ログの集計（下記） |
@@ -62,6 +64,12 @@ cargo test
 - テストケースが読めて、出てくるカードと名前がすべて分かるか
 
 GitHub では、ai-engine か cards-data.js を変えると、Actions の「AIエンジンのテスト」が同じテストを動かします。
+
+## data フォルダの JSON は、エンジンに埋め込む
+
+cards.json、decks.json、mulligan.json の3つは、組み立てるときにエンジンの中に埋め込みます（`src/lib.rs` の `data`）。組み立てたあとはファイルを読まないので、フォルダを動かしても、ブラウザ用（WebAssembly）に組み立てても動きます。
+
+そのかわり、JSON を直したら組み立て直すまで反映されません。`cargo` のコマンドは自動で組み立て直しますが、Python から呼ぶ部品は `maturin develop --release`（または `maturin build`）でもう一度組み立てます。
 
 ## ランダム対戦で速さを測る
 
