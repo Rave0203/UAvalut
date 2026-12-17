@@ -17,6 +17,7 @@ import torch
 import ua_engine
 
 from data import collate
+from diagnose import margin
 from model import Net, to_tensors
 
 
@@ -79,7 +80,7 @@ def main():
     print("モデルが使ったデッキごとの勝率:")
     for d, (w, n) in per_deck.items():
         print(f"  {d:24s} {w}/{n}（{100 * w / max(n, 1):.1f}%）")
-    print(f"全体: {wins}/{total}（{100 * wins / total:.1f}%）")
+    print(f"全体: {wins}/{total}（{100 * wins / total:.1f}%、誤差 ±{margin(wins, total):.1f} ポイント）")
 
 
 if __name__ == "__main__":
