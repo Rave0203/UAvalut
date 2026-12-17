@@ -1,8 +1,8 @@
 //! 手を選ぶ部品（エージェント）。
 //!
 //! - `RandomAgent`: 選べる行動からランダムに1つ選ぶ
-//! - `RuleAgent`: 決まった考え方（ルール）で選ぶNPC（rule-v6）。考え方は docs/npc.md
-//! - `LegacyAgent`: 前の版のNPC（rule-v2〜rule-v5）。新しいNPCの強さを比べるために残している
+//! - `RuleAgent`: 決まった考え方（ルール）で選ぶNPC（rule-v7）。考え方は docs/npc.md
+//! - `LegacyAgent`: 前の版のNPC（rule-v2〜rule-v6）。新しいNPCの強さを比べるために残している
 //!
 //! どちらも `choose(state, legal)` で、`legal`（選べる行動の一覧）から1つ返す。
 
@@ -19,8 +19,8 @@ thread_local! {
     static LOOKAHEAD: Cell<u32> = const { Cell::new(0) };
 }
 
-/// 今のNPCの版（rule-v6）。
-const CURRENT: u8 = 6;
+/// 今のNPCの版（rule-v7）。
+const CURRENT: u8 = 7;
 
 pub(crate) fn level() -> u8 {
     LEVEL.with(|l| l.get())
@@ -193,7 +193,7 @@ fn shuffle_deck(st: &mut State, me: u8, rng: &mut Rng) {
     st.players[me as usize].deck = new;
 }
 
-/// 前の版のNPC。`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3、`LegacyAgent(4)` は rule-v4（メインフェイズの先読みが1手）、`LegacyAgent(5)` は rule-v5（【起動メイン】を特別扱いしない）。
+/// 前の版のNPC。`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3、`LegacyAgent(4)` は rule-v4（メインフェイズの先読みが1手）、`LegacyAgent(5)` は rule-v5（【起動メイン】を特別扱いしない）、`LegacyAgent(6)` は rule-v6（メインフェイズの1手目を、点数の高い4つしか続きを読まない。撫子の8レイド撫子を出す手順も探さない）。
 pub struct LegacyAgent(pub u8);
 
 impl Agent for LegacyAgent {
@@ -209,8 +209,22 @@ impl Agent for LegacyAgent {
     }
 }
 
-/// メインフェイズの先読みで、1手目の候補から2手目以降を読む数。
+/// メインフェイズの先読みで、続きを読む手の数。点数の高い順にこの数だけ、次の手を読む。
 const SEARCH_WIDTH: usize = 4;
+
+/// 先読みの `depth` 段目で、続きを読む手の数。
+///
+/// rule-v7 からは、いま選ぶ手（1手目）だけは全部続きを読む。rule-v6 までは1手目も `SEARCH_WIDTH` 個に絞っていたので、
+/// 「先に使っておくと次の手が強くなる手」（緑の ロード・オブ・ウオッカ をレイドの前に使う、撫子の 蛇切縄 を置いてから
+/// 解呪の儀式 で割る、など）は、その場の点数が低くて続きを読まれず、選ばれなかった（docs/npc.md 20章）。
+/// 2手目以降まで全部読むと勝率はもう少し上がるが、羽川のデッキで自己対戦が8倍遅くなるので、1手目だけにしている。
+fn search_width(depth: u32) -> usize {
+    if level() >= 7 && depth >= MAIN_DEPTH {
+        usize::MAX
+    } else {
+        SEARCH_WIDTH
+    }
+}
 
 /// メインフェイズの先読みで、1手目のあとに読む手の数（rule-v5。rule-v4 は1）。
 const MAIN_DEPTH: u32 = 3;
@@ -222,10 +236,20 @@ impl Agent for RuleAgent {
 
     fn choose(&mut self, s: &State, legal: &[Action]) -> Action {
         let pick = self.decide(s, legal);
-        match pick {
+        let default = match pick {
             Some(a) if legal.contains(&a) => a,
             _ => legal[0].clone(),
+        };
+        // 撫子のデッキで、このターンに8レイド撫子を出せる手順があれば、その手順を外さない（rule-v7。docs/npc.md 21章）。
+        if level() >= 7 && crate::nadeko_plan::enabled() && LOOKAHEAD.with(|l| l.get()) == 0 {
+            let me = Self::me(s);
+            if let Some(a) = crate::nadeko_plan::adjust(s, me, &default) {
+                if legal.contains(&a) {
+                    return a;
+                }
+            }
         }
+        default
     }
 }
 
@@ -1058,7 +1082,8 @@ impl RuleAgent {
 
     /// メインフェイズの手を先読みで選ぶ。戻り値は（このメインフェイズを終えたときの点数, 最初の1手）。
     ///
-    /// 1手目はすべて試し、点数の高い `SEARCH_WIDTH` 個だけ2手目以降を読む（`depth` 回まで）。
+    /// 選べる手はすべて1手ずつ試し、点数の高い `SEARCH_WIDTH` 個だけ次の手を読む（`depth` 回まで）。
+    /// rule-v7 からは、いま選ぶ手（1手目）だけは全部、次の手を読む（`search_width`）。
     /// 読み切ったあとは、1手ずつ一番点の上がる手を選んでいき（`greedy_main`）、どの手でも点が上がらなくなったら終える。
     /// 山札の順番は知らないことにするため、最初に自分の山札を混ぜ直してから読む。
     fn search_main(s: &State, me: u8, depth: u32) -> (f32, Option<Action>) {
@@ -1097,7 +1122,7 @@ impl RuleAgent {
             let at_main = matches!(child.decision, Decision::Main { player } if player == me) && !child.is_over();
             let total = if !at_main {
                 v
-            } else if depth > 0 && (i < SEARCH_WIDTH || setup || (is_ap_ramp(st, &a) && ramp_on(st, me))) {
+            } else if depth > 0 && (i < search_width(depth) || setup || (is_ap_ramp(st, &a) && ramp_on(st, me))) {
                 // APカードをアクティブにするイベントは、使ったその場では点が下がるので、順位に関係なく続きを読む。
                 Self::search_from(&child, me, depth - 1).0
             } else if depth == 0 && (i == 0 || setup || (is_ap_ramp(st, &a) && ramp_on(st, me))) {

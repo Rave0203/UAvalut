@@ -14,7 +14,7 @@ fn main() {
         let decks = [ua_engine::db::deck("purple_hanekawa"), ua_engine::db::deck(opp)];
         for seed in 0..n {
             let mut s = State::new_game([&decks[0], &decks[1]], (seed % 2) as u8, Config::default(), seed);
-            let mut a0: Box<dyn Agent> = if ver >= 6 { Box::new(RuleAgent) } else { Box::new(LegacyAgent(ver)) };
+            let mut a0: Box<dyn Agent> = if ver >= 7 { Box::new(RuleAgent) } else { Box::new(LegacyAgent(ver)) };
             let mut a1 = LegacyAgent(5);
             // 5レイドを出した直後: (手札の枚数, 相手のフロントの枚数)
             let mut open: Option<(usize, usize)> = None;

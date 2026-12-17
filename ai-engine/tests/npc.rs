@@ -1,8 +1,8 @@
 //! ルールで動くNPCが、ランダムに手を選ぶ相手にはっきり勝ち越すかを確かめる。
 //! あわせて、NPC同士の試合でも盤面が壊れないかを見る。
 
-use ua_engine::agent::{Agent, RandomAgent, RuleAgent};
-use ua_engine::engine::{Config, State};
+use ua_engine::agent::{Agent, LegacyAgent, RandomAgent, RuleAgent};
+use ua_engine::engine::{Action, Config, State};
 use ua_engine::rng::Rng;
 
 /// 1試合して勝者を返す。
@@ -149,4 +149,32 @@ fn effective_attacks_count_best_blocks_and_unblockable() {
     assert_eq!(effective_attacks(&s, &[tamamo2, yaeno], &[oguri4, scarlet3]), (0, 0));
     assert_eq!(effective_attacks(&s, &[tamamo2, oguri1, yaeno], &[oguri4, scarlet3]), (1, 0));
     assert_eq!(effective_attacks(&s, &[tamamo2], &[oguri4]), (1, 0));
+}
+
+/// 緑ウマ（先攻）対グレンラガンの種144の試合を、緑の3ターン目のメインフェイズの初めまで進めた盤面。
+/// 行動は rule-v6 同士の試合の記録。
+fn green_turn3_board() -> State {
+    let actions: Vec<Action> = serde_json::from_str(
+        r#"[{"Mulligan":{"redraw":true}},{"Mulligan":{"redraw":false}},{"ExtraDraw":{"use_it":false}},"ConfirmMoves",{"Play":{"card":3,"line":"ENERGY"}},"EndMain","EndAttack",{"ExtraDraw":{"use_it":false}},"ConfirmMoves",{"Play":{"card":66,"line":"ENERGY"}},{"Play":{"card":57,"line":"ENERGY"}},"EndMain","EndAttack",{"ExtraDraw":{"use_it":false}},"ConfirmMoves",{"Play":{"card":9,"line":"ENERGY"}},{"Play":{"card":14,"line":"ENERGY"}},"EndMain","EndAttack",{"ExtraDraw":{"use_it":false}},"ConfirmMoves",{"Play":{"card":75,"line":"ENERGY"}},{"Play":{"card":54,"line":"ENERGY"}},"EndMain","EndAttack",{"ExtraDraw":{"use_it":true}},"ConfirmMoves"]"#,
+    )
+    .unwrap();
+    let decks = [ua_engine::db::deck("green_vodka_scarlet"), ua_engine::db::deck("red_gurren_lagann")];
+    ua_engine::log::replay([&decks[0], &decks[1]], 0, 144, &actions).unwrap()
+}
+
+#[test]
+fn npc_reads_every_first_move_and_uses_lord_of_vodka_before_raiding() {
+    // エナジーLに 0・1・2ウオッカ、APは2。手札に ロード・オブ・ウオッカ（このあとレイドするたびに1枚引いてBP+1000）と3レイドウオッカ。
+    // ロード・オブ・ウオッカは使ったあとのレイドだけが対象なので、先に使う必要がある。ただ、使ったその場では点数が上がらない。
+    // rule-v6 は1手目も点数の高い4つしか続きを読まないので、先にレイドする。rule-v7 は1手目を全部読むので、先に使う。
+    let s = green_turn3_board();
+    let legal = s.legal_actions();
+    let no = |a: &Action| match a {
+        Action::UseEvent { card } | Action::Raid { card, .. } => s.cards[*card as usize].def.no.as_str(),
+        _ => "",
+    };
+    let v7 = RuleAgent.choose(&s, &legal);
+    assert!(matches!(v7, Action::UseEvent { .. }) && no(&v7) == "UA59BT/UPD-1-100", "rule-v7 は ロード・オブ・ウオッカ から使う: {v7:?}");
+    let v6 = LegacyAgent(6).choose(&s, &legal);
+    assert!(matches!(v6, Action::Raid { .. }) && no(&v6) == "UA59BT/UPD-1-071", "rule-v6 は先に3レイドウオッカをレイドする: {v6:?}");
 }
