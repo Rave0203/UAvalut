@@ -16,6 +16,7 @@ pub mod engine;
 pub mod eval;
 pub mod log;
 pub mod mulligan;
+pub mod nadeko_plan;
 pub mod obs;
 pub mod rng;
 pub mod scenario;
