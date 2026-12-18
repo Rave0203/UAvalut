@@ -61,9 +61,11 @@ pub struct Card {
     /// 同じ効果の再録カードの番号（UA59ST/UPD-1-099 など）。デッキではどちらの番号でも使える。
     #[serde(default)]
     pub reprints: Vec<String>,
-    /// 手札から使ったとき、アクティブで場に登場する（霊王宮）。
+    /// 手札から使ったとき、アクティブで場に登場する（霊王宮、4ヨーコ）。
     #[serde(default)]
     pub enters_active: bool,
+    /// 自分の場かレイド元にこの名前があるとこのカードは登場できず、このカードが場にあるとこの名前は登場できない（ニアとカミナ）。
+    pub excludes: Option<String>,
     pub abilities: Vec<Ability>,
     pub trigger: Trigger,
     /// 自分の場のほかのカードにも及ぶ「常に働く効果」（scope 付き）を持つか。読み込んだあとに db.rs が決める。
@@ -177,6 +179,8 @@ pub enum Event {
     OnBlock,
     /// このカードが手札から場外に置かれた時（017 ハルウララ）。
     OnDiscardedFromHand,
+    /// このキャラのアタックがブロックされなかった時（相手がブロックしないと決めたあと。Q2285）。
+    OnUnblocked,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -293,6 +297,10 @@ pub enum Condition {
     },
     /// このキャラはこのターンに登場した（レイドも含む）。
     SelfPlayedThisTurn,
+    /// このターンで最初の自分のキャラのアタック（【アタック時】の中で見る）。
+    FirstAttackThisTurn,
+    /// 自分の山札が `count` 枚以下。
+    DeckAtMost { count: u8 },
     /// 相手のフロントLに、元々のBPより今のBPが低いキャラが `count` 枚以上ある。
     OppWeakenedAtLeast { count: u8 },
     /// 相手の場（フロントLとエナジーL）に、どれかの色のカードがある。
@@ -439,12 +447,20 @@ pub enum Step {
     },
     /// APを払ってもよい。払ったら steps を行う。
     MayPayAp { id: String, amount: u8, steps: Vec<Step> },
-    /// 以下から1つ（max なら2つまで）選ぶ。選んだものは上から順に行う（A28）。
+    /// 以下から1つ（max なら max 個まで。同じものは選べない）選ぶ。選んだものは上から順に行う（A28）。
+    #[serde(rename_all = "camelCase")]
     Choose {
         options: Vec<ChoiceOption>,
         #[serde(default = "one")]
         max: u8,
+        /// 条件を満たすと、選べる数がこの数になる（1-061 ニア）。
+        max_if: Option<MaxIf>,
+        /// 選べる数を、自分の場のこの特徴のカードの枚数にする（大グレン団ガンメン）。
+        max_per_own_trait: Option<String>,
     },
+    /// 手札から filter に合うカードを1枚、このキャラにレイドさせてもよい。レイドしたキャラはこのターン BP+bp（1-056 シモン）。
+    /// このターンにレイドしたキャラと同じカード名のカードは選べない（Q2291）。
+    RaidOntoSelf { filter: Filter, bp: i32 },
     /// 手札を count 枚、山札の上に置く。
     HandToDeckTop { id: Option<String>, count: u8 },
     /// 相手が自分の手札を count 枚場外に置く。
@@ -500,6 +516,13 @@ pub enum Step {
 
 fn one() -> u8 {
     1
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MaxIf {
+    pub cond: Condition,
+    pub max: u8,
 }
 
 /// DECLARE_REVEAL で手札に加えなかったカードの行き先。
@@ -577,7 +600,14 @@ pub enum Dest {
 #[serde(deny_unknown_fields, tag = "kind", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum PlayerEffect {
     /// 次に手札から使う filter に合うカードの消費APを減らす（A26）。
-    NextApDown { filter: Filter, amount: u8 },
+    #[serde(rename_all = "camelCase")]
+    NextApDown {
+        filter: Filter,
+        amount: u8,
+        /// 手札からレイドするときだけ（俺を誰だと思っていやがる!!）。
+        #[serde(default)]
+        raid_only: bool,
+    },
     /// 次に手札から使う filter に合うカードの必要エナジーを減らす。
     NextReqDown { filter: Filter, amount: u8 },
     /// 自分のAPカードは効果でアクティブにならない。
@@ -714,6 +744,8 @@ pub struct Filter {
     pub rested: Option<bool>,
     /// 元々の発生エナジー（印刷された数）がこの値（081）。
     pub gen_eq: Option<u8>,
+    /// カード名か、レイド元のカード名がこの名前（「〈シモン〉かレイド元が〈シモン〉のキャラ」）。
+    pub name_or_base: Option<String>,
     /// 特徴を持たない（true）か、持つ（false）。
     pub no_trait: Option<bool>,
     /// どれかに合う（〔〈A〉か〈B〉か［特徴：C］〕）。
@@ -754,6 +786,11 @@ pub enum Act {
     BpUntilNextTurn { amount: i32 },
     /// リムーブエリアに置く。
     ToRemoved,
+    /// 次の（効果を使った側の）自分のターン開始時まで、static の効果を与える（1-048 キタン）。
+    GrantUntilNextTurn {
+        #[serde(rename = "static")]
+        effect: Static,
+    },
     /// 次の（効果を使った側の）自分のターン開始時まで、元々の効果を全て失い、アタックもブロックもできない（4-057）。
     SilenceUntilNextTurn,
     Grant {
@@ -803,6 +840,12 @@ pub enum Static {
     GenInFront,
     /// 「【アタック時】カードを count 枚まで引く。」（030 で与える）。
     OnAttackDraw { count: u8 },
+    /// 「このキャラがアタックしてバトルに勝利した時、カードを count 枚引く。」（4ヨーコで与える）。
+    OnBattleWinDraw { count: u8 },
+    /// このキャラはアタックできない（条件と合わせて「〜の場合のみアタックできる」）。
+    CannotAttack,
+    /// 自分の【レイド】を持つ names のカードは、このキャラにレイドできる（ロシウ）。
+    RaidHost { names: Vec<String> },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

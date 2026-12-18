@@ -87,6 +87,8 @@ pub struct Inst {
     pub silenced: Option<u8>,
     /// このターンにブロックした回数（【2回ブロック】）。
     pub blocks: u8,
+    /// 次の（この番号のプレイヤーの）ターン開始時まで持っている効果（1-048 キタン）。
+    pub long_grants: Vec<(Static, u8)>,
 }
 
 /// 手札から使ったカードの記録（直前に使ったカードの判定用）。
@@ -143,6 +145,8 @@ pub struct Player {
     pub main_end_discards: Vec<Color>,
     /// 次の相手のターン開始時に退場させる相手のキャラと、そのあとエナジーLに移すこのプレイヤーのキャラ（砕蜂）。
     pub delayed_ko: Vec<(CardId, CardId)>,
+    /// このターンにレイドしたキャラのカード名（Q2291）。
+    pub raided_names: Vec<&'static str>,
 }
 
 /// 【レイド】トリガーの使い方。
@@ -212,6 +216,8 @@ pub enum SelectFor {
     ActivateDiscard { ctx: usize, steps: &'static [Step] },
     /// 場外に置いたカードを記録してから続ける（May の中の Discard など）。
     DiscardRecord { ctx: usize, id: &'static str },
+    /// 手札からこのキャラ（onto）にレイドさせるカード（1-056 シモン）。
+    RaidOntoSelf { onto: CardId, bp: i32 },
 }
 
 /// 何についての「はい／いいえ」か。
@@ -385,6 +391,8 @@ pub(crate) enum Task {
     MainEnd,
     /// ターン開始時に、相手が予約した退場と移動を行う（砕蜂）。
     DelayedKo,
+    /// レイドしたあとのキャラにBPを足す（1-056 シモン）。
+    AddBp { card: CardId, amount: i32 },
     /// 場外に置いた手札の分だけ、相手のキャラを選んだ代わりの支払い（A31）。
     ProtectCost { player: u8, n: u8 },
     // ゲームの流れ（ここに来たら、発動した効果を先に処理する）
@@ -422,6 +430,7 @@ impl Task {
                 | Task::FireEndOfAttack
                 | Task::MainEnd
                 | Task::ProtectCost { .. }
+                | Task::AddBp { .. }
         )
     }
 }
@@ -532,6 +541,7 @@ impl State {
             played_turn: 0,
             silenced: None,
             blocks: 0,
+            long_grants: Vec::new(),
         });
         self.put(id, area);
         self.cards[id as usize].known_in_deck = false;

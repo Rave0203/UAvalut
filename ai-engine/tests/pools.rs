@@ -60,6 +60,24 @@ const ICHIGO4R: &str = "UA01DC/BLC-1-104"; // 4レイド黒崎一護
 const ICHIGO0: &str = "UA08BT/BLC-1-039"; // 0黒崎一護
 const NEL: &str = "UA08BT/BLC-1-043"; // 0ネル・トゥ（【インパクト無効】）
 
+// グレンラガン 赤
+const RFILLER: &str = "UA56BT/TTG-1-064"; // 0ヨーコ（効果なし、赤1）
+const KAMINA0: &str = "UA56BT/TTG-1-042"; // 0カミナ
+const KAMINA3: &str = "UA56BT/TTG-1-044"; // 3カミナ
+const KITAN0: &str = "UA56BT/TTG-1-047"; // 0キタン
+const KITAN2: &str = "UA56BT/TTG-1-048"; // 2キタン
+const SIMON0: &str = "UA56BT/TTG-1-051"; // 0シモン
+const SIMON3: &str = "UA56BT/TTG-1-056"; // 3シモン
+const NIA0: &str = "UA56BT/TTG-1-058"; // 0ニア
+const NIA3: &str = "UA56BT/TTG-1-061"; // 3ニア（AP2）
+const YOKO4: &str = "UA56BT/TTG-1-067"; // 4ヨーコ
+const ROSSIU: &str = "UA56BT/TTG-1-070"; // 1ロシウ
+const GUNMEN: &str = "UA56BT/TTG-1-075"; // 4大グレン団ガンメン
+const DAIGUREN: &str = "UA56BT/TTG-1-077"; // ダイグレン（フィールド、ガンメン）
+const OREOMAE: &str = "UA56BT/TTG-1-080"; // 俺を誰だと思っていやがる!!
+const LAGANN: &str = "UA56BT/TTG-1-076"; // 2レイドラガン
+const GURREN: &str = "UA56BT/TTG-1-072"; // 3レイドグレン
+
 /// テスト用の盤面。プレイヤー0の手番、3ターン目以降（APは3枚）。
 struct T {
     s: State,
@@ -833,4 +851,177 @@ fn ichigo4r_removes_four_from_trash_for_impact() {
     t.pick(&[trash[0], trash[1], trash[2], more]);
     assert_eq!(t.hand(0), 1, "1枚引く");
     assert!(t.s.has_keyword(ichigo, ua_engine::card::Keyword::Impact));
+}
+
+// ---------- グレンラガン 赤 ----------
+
+#[test]
+fn nia_and_kamina_cannot_share_the_field() {
+    let mut t = T::new();
+    let nia = t.add(NIA0, 0, Area::Hand);
+    let kamina = t.add(KAMINA0, 0, Area::Front);
+    t.start(Phase::Main);
+    assert!(!t.legal(&Action::Play { card: nia, line: Line::Front }), "自分の場に〈カミナ〉がいると登場できない");
+    let mut t = T::new();
+    t.add(NIA0, 0, Area::Front);
+    let kamina = { let _ = kamina; t.add(KAMINA0, 0, Area::Hand) };
+    t.start(Phase::Main);
+    assert!(!t.legal(&Action::Play { card: kamina, line: Line::Front }), "〈ニア〉がいると〈カミナ〉は登場できない");
+}
+
+#[test]
+fn kamina3_looks_for_gurren_when_unblocked() {
+    let mut t = T::new();
+    let kamina = t.add(KAMINA3, 0, Area::Front);
+    let gurren = t.add(GURREN, 0, Area::Deck);
+    let f = t.add(RFILLER, 0, Area::Hand);
+    t.start(Phase::Attack);
+    t.go(Action::Attack { card: kamina });
+    t.go(Action::NoBlock);
+    t.go(Action::Yes);
+    t.pick(&[gurren]);
+    t.pick(&[f]);
+    assert_eq!(t.area(gurren), Area::Hand);
+    assert_eq!(t.hand(0), 1, "手札に加えたので1枚捨てる");
+}
+
+#[test]
+fn kitan0_bp_only_on_the_first_attack() {
+    let mut t = T::new();
+    let a = t.add(RFILLER, 0, Area::Front);
+    let kitan = t.add(KITAN0, 0, Area::Front);
+    t.start(Phase::Attack);
+    t.go(Action::Attack { card: a });
+    t.go(Action::NoBlock);
+    while !matches!(t.s.decision, Decision::Attack { .. }) {
+        let x = t.s.legal_actions()[0].clone();
+        t.go(x);
+    }
+    t.go(Action::Attack { card: kitan });
+    assert_eq!(t.s.bp(kitan), 1500, "最初のアタックではないので上がらない");
+}
+
+#[test]
+fn kitan2_keeps_double_block_until_next_own_turn() {
+    let mut t = T::new();
+    let kitan = t.add(KITAN2, 0, Area::Front);
+    t.start(Phase::Attack);
+    t.go(Action::Attack { card: kitan });
+    assert_eq!(t.s.bp(kitan), 3500);
+    assert!(t.s.has_keyword(kitan, ua_engine::card::Keyword::DoubleBlock));
+    t.go(Action::NoBlock);
+    while t.s.active == 0 {
+        let x = if t.legal(&Action::EndAttack) { Action::EndAttack } else if t.legal(&Action::Continue) { Action::Continue } else { t.s.legal_actions()[0].clone() };
+        t.go(x);
+    }
+    assert!(t.s.has_keyword(kitan, ua_engine::card::Keyword::DoubleBlock), "相手のターン中も続く");
+    assert!(t.s.has_keyword(kitan, ua_engine::card::Keyword::ImpactNullify));
+    assert_eq!(t.s.bp(kitan), 3500);
+}
+
+#[test]
+fn simon3_attacks_only_with_nia_and_raids_lagann_at_attack_end() {
+    let mut t = T::new();
+    let simon = t.add(SIMON3, 0, Area::Front);
+    let lagann = t.add(LAGANN, 0, Area::Hand);
+    t.add_n(RFILLER, 0, Area::Deck, 1); // 山札21枚
+    t.start(Phase::Attack);
+    assert!(!t.legal(&Action::Attack { card: simon }), "〈ニア〉がいない");
+    let mut t = T::new();
+    let simon = t.add(SIMON3, 0, Area::Front);
+    t.add(NIA0, 0, Area::Energy);
+    let lagann2 = t.add(LAGANN, 0, Area::Hand);
+    let _ = lagann;
+    t.start(Phase::Attack);
+    t.go(Action::Attack { card: simon });
+    t.go(Action::NoBlock);
+    while !matches!(t.s.decision, Decision::Select { .. }) {
+        let x = t.s.legal_actions()[0].clone();
+        t.go(x);
+    }
+    t.pick(&[lagann2]);
+    assert!(t.s.players[0].front.contains(&lagann2), "このキャラにレイド");
+    assert_eq!(t.s.bp(lagann2), 4000, "レイドしたキャラはこのターン BP+1000");
+}
+
+#[test]
+fn rossiu_hosts_gurren_without_kamina() {
+    let mut t = T::new();
+    t.add_n(RFILLER, 0, Area::Energy, 3);
+    let rossiu = t.add(ROSSIU, 0, Area::Front);
+    let gurren = t.add(GURREN, 0, Area::Hand);
+    t.start(Phase::Main);
+    assert!(t.legal(&Action::Raid { card: gurren, onto: rossiu }));
+    t.add(KAMINA0, 0, Area::Energy);
+    assert!(!t.legal(&Action::Raid { card: gurren, onto: rossiu }), "〈カミナ〉がいるとできない");
+}
+
+#[test]
+fn gunmen_chooses_as_many_as_gunmen_on_field() {
+    let mut t = T::new();
+    let g = t.add(GUNMEN, 0, Area::Front);
+    t.add(NIA0, 0, Area::Energy);
+    t.add(DAIGUREN, 0, Area::Energy);
+    t.start(Phase::Main);
+    t.go(Action::Activate { card: g, ability: 0 });
+    // ガンメン2枚なので、1つか2つ（3通り＋3通り）。
+    assert!(matches!(t.s.decision, Decision::Choice { n: 6, .. }));
+    t.go(Action::ChooseOption { index: 5 }); // 2つ目と3つ目
+    assert!(t.s.has_keyword(g, ua_engine::card::Keyword::ImpactNullify));
+    assert!(t.s.has_keyword(g, ua_engine::card::Keyword::DoubleBlock));
+    assert_eq!(t.s.bp(g), 4000);
+}
+
+#[test]
+fn yoko4_enters_active_and_draws_on_battle_win() {
+    let mut t = T::new();
+    t.add_n(RFILLER, 0, Area::Energy, 4);
+    let yoko = t.add(YOKO4, 0, Area::Hand);
+    let target = t.add(RFILLER, 1, Area::Front);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: yoko, line: Line::Front });
+    assert!(!t.rested(yoko), "アクティブで登場");
+    t.go(Action::EndMain);
+    t.go(Action::Snipe { card: yoko, target });
+    while t.hand(0) == 0 && !matches!(t.s.decision, Decision::Attack { .. }) {
+        let x = t.s.legal_actions()[0].clone();
+        t.go(x);
+    }
+    assert_eq!(t.area(target), Area::Trash);
+    assert_eq!(t.hand(0), 1, "バトルに勝ったので1枚引く");
+}
+
+#[test]
+fn oreomae_lowers_ap_only_for_raiding() {
+    let mut t = T::new();
+    t.add_n(RFILLER, 0, Area::Energy, 3);
+    t.add(KAMINA0, 0, Area::Front);
+    let ev = t.add(OREOMAE, 0, Area::Hand);
+    let gurren = t.add(GURREN, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::UseEvent { card: ev });
+    assert_eq!(t.s.ap_cost_for(gurren, false), 1, "素出しは軽くならない");
+    assert_eq!(t.s.ap_cost_for(gurren, true), 0, "レイドは消費AP-1");
+}
+
+#[test]
+fn nia3_chooses_two_when_deck_is_small() {
+    let mut t = T::new();
+    t.add_n(RFILLER, 0, Area::Energy, 3);
+    let nia = t.add(NIA3, 0, Area::Hand);
+    let s_trash = t.add(SIMON0, 0, Area::Trash);
+    let s_hand = t.add(SIMON0, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: nia, line: Line::Energy });
+    // 山札20枚以下なので2つ選べる: 1つ（2通り）＋2つ（1通り）。
+    assert!(matches!(t.s.decision, Decision::Choice { n: 3, .. }));
+    t.go(Action::ChooseOption { index: 2 });
+    t.pick(&[s_trash]);
+    assert_eq!(t.area(s_trash), Area::Hand);
+    t.pick(&[s_hand]);
+    while matches!(t.s.decision, Decision::Choice { .. }) {
+        t.go(Action::ChooseOption { index: 0 });
+    }
+    assert!(t.s.players[0].front.contains(&s_hand));
+    assert!(!t.rested(s_hand), "アクティブで登場");
 }

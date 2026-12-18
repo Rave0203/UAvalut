@@ -62,6 +62,7 @@ impl State {
             c.by_effect = false;
             c.move_lock = None;
             c.bp_long = 0;
+            c.long_grants.clear();
         }
         if area != Area::Under {
             c.face_down = false;
@@ -269,6 +270,7 @@ impl State {
         }
         if on_field {
             c.grants.iter().for_each(&mut f);
+            c.long_grants.iter().map(|(s, _)| s).for_each(&mut f);
             if self.scoped_in_game {
                 self.for_each_scoped_static(id, &mut f);
             }
@@ -426,8 +428,8 @@ impl State {
             }
         });
         for e in &self.players[c.owner as usize].effects {
-            if let PlayerEffect::NextApDown { filter, amount } = e {
-                if self.matches(id, filter) {
+            if let PlayerEffect::NextApDown { filter, amount, raid_only } = e {
+                if (raid || !*raid_only) && self.matches(id, filter) {
                     cost -= *amount as i32;
                     break;
                 }
@@ -569,6 +571,8 @@ impl State {
                 n >= *count as usize
             }
             Condition::SelfPlayedThisTurn => self.on_field(source) && self.cards[source as usize].played_turn == self.turn,
+            Condition::FirstAttackThisTurn => p.attacked.len() == 1,
+            Condition::DeckAtMost { count } => p.deck.len() <= *count as usize,
             Condition::OppWeakenedAtLeast { count } => {
                 if self.weak_guard.replace(true) {
                     return false;
@@ -635,6 +639,9 @@ impl State {
             || f.rested.is_some_and(|r| self.cards[id as usize].rested != r)
             || f.gen_eq.is_some_and(|g| def.gen.unwrap_or(0) != g)
             || f.no_trait.is_some_and(|n| def.traits.is_empty() != n)
+            || f.name_or_base.as_ref().is_some_and(|n| {
+                !Self::has_name(def, n) && !self.raid_base(id).is_some_and(|b| Self::has_name(self.cards[b as usize].def, n))
+            })
             || (!f.any.is_empty() && !f.any.iter().any(|sub| self.matches(id, sub)))
         {
             return false;
@@ -662,6 +669,21 @@ impl State {
             }
         }
         true
+    }
+
+    /// `def` のキャラが、ニアとカミナのように同じ場に並べない名前のせいで登場できないか。
+    pub fn excluded(&self, player: u8, def: &Card) -> bool {
+        let p = &self.players[player as usize];
+        let on_field = |name: &str| {
+            p.front.iter().chain(&p.energy).any(|&id| {
+                let c = &self.cards[id as usize];
+                Self::has_name(c.def, name) || c.under.iter().any(|&u| !self.cards[u as usize].face_down && Self::has_name(self.cards[u as usize].def, name))
+            })
+        };
+        if def.excludes.as_deref().is_some_and(on_field) {
+            return true;
+        }
+        p.front.iter().chain(&p.energy).any(|&id| self.cards[id as usize].def.excludes.as_deref().is_some_and(|n| Self::has_name(def, n)))
     }
 
     /// 効果で選べるカード。
@@ -745,13 +767,26 @@ impl State {
                 if c.def.card_type != CardType::Character {
                     return false;
                 }
+                let name = self.cards[card as usize].def.name.as_str();
                 if !self.is_raided(id) {
-                    return c.def.raid.is_none() && (raid.can_onto(&c.def.name) || c.def.aliases.iter().any(|a| raid.can_onto(a)));
+                    return c.def.raid.is_none()
+                        && (raid.can_onto(&c.def.name) || c.def.aliases.iter().any(|a| raid.can_onto(a)) || self.hosts_raid(player, id, name));
                 }
                 // レイド状態の〈ラガン〉〈グレン〉の一番上を裏向きにして、そのレイド元にレイドする（Q2396）。
-                raid.flip_onto.iter().any(|n| Self::has_name(c.def, n)) && self.raid_base(id).is_some_and(|b| raid.can_onto(&self.cards[b as usize].def.name))
+                // レイド元が〈ロシウ〉でもよい（Q2398）。
+                raid.flip_onto.iter().any(|n| Self::has_name(c.def, n))
+                    && self.raid_base(id).is_some_and(|b| raid.can_onto(&self.cards[b as usize].def.name) || self.hosts_raid(player, b, name))
             })
             .collect()
+    }
+
+    /// `host` のカードが「自分の【レイド】を持つ〈name〉はこのキャラにレイドできる」を今持っているか（ロシウ）。
+    fn hosts_raid(&self, player: u8, host: CardId, name: &str) -> bool {
+        self.cards[host as usize].def.abilities.iter().any(|ab| {
+            ab.when.event == Event::Continuous
+                && ab.statics.iter().any(|s| matches!(s, Static::RaidHost { names } if names.iter().any(|n| n == name)))
+                && ab.condition.as_ref().is_none_or(|cond| self.cond(cond, player, host))
+        })
     }
 
     /// レイド状態のキャラのレイド元（一番下の表向きのカード）。

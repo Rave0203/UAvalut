@@ -1482,7 +1482,7 @@ impl RuleAgent {
                     _ => rest.first().map(|&card| Action::Select { card }),
                 }
             }
-            SelectFor::RaidTarget { .. } => take(rest.first().copied()),
+            SelectFor::RaidTarget { .. } | SelectFor::RaidOntoSelf { .. } => take(rest.first().copied()),
         }
     }
 }

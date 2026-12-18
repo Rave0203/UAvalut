@@ -37,6 +37,11 @@ impl State {
                         if inst.area == Area::Energy && !self.has_keyword(c, Keyword::AttackFromEnergy) {
                             continue;
                         }
+                        let mut cannot = false;
+                        self.for_each_static(c, |s| cannot |= matches!(s, Static::CannotAttack));
+                        if cannot {
+                            continue;
+                        }
                         v.push(Action::Attack { card: c });
                         if self.has_keyword(c, Keyword::Snipe) {
                             v.extend(opp_front.iter().map(|&target| Action::Snipe { card: c, target }));
@@ -153,6 +158,7 @@ impl State {
                 continue;
             }
             match def.card_type {
+                CardType::Character if self.excluded(player, def) => {}
                 CardType::Character => {
                     v.push(Action::Play { card: c, line: Line::Front });
                     v.push(Action::Play { card: c, line: Line::Energy });

@@ -122,7 +122,8 @@ fn select_code(p: &SelectFor) -> usize {
         SelectFor::Discard { .. } => 2,
         SelectFor::MassMove => 3,
         SelectFor::PlayFromHand { .. } => 4,
-        SelectFor::RaidTarget { .. } => 5,
+        // 手札からこのキャラにレイドさせる（1-056）も、レイド先を選ぶ場面と同じ番号にする（globals の枠を増やさないため）。
+        SelectFor::RaidTarget { .. } | SelectFor::RaidOntoSelf { .. } => 5,
         SelectFor::HandLimit => 6,
         SelectFor::ActivateDiscard { .. } => 7,
         SelectFor::LookOrder { .. } => 8,

@@ -206,6 +206,11 @@ impl State {
                 }
             }
             Task::StartPhase => self.start_phase(),
+            Task::AddBp { card, amount } => {
+                if self.on_field(card) {
+                    self.cards[card as usize].bp_mod += amount;
+                }
+            }
             Task::DelayedKo => {
                 let q = 1 - self.active as usize;
                 let list = std::mem::take(&mut self.players[q].delayed_ko);
@@ -403,7 +408,7 @@ impl State {
                 let mut cands: Vec<CardId> =
                     self.players[ctrl as usize].looking.iter().copied().filter(|&c| self.matches(c, &pick.filter)).collect();
                 if matches!(pick.to, Dest::EnergyRest | Dest::FieldRest | Dest::FieldActive | Dest::FrontActive) {
-                    cands.retain(|&c| self.cards[c as usize].def.card_type != CardType::Event);
+                    cands.retain(|&c| self.cards[c as usize].def.card_type != CardType::Event && !self.excluded(ctrl, self.cards[c as usize].def));
                 }
                 let max = pick.max.min(cands.len() as u8);
                 let min = pick.min.min(max);
@@ -427,7 +432,7 @@ impl State {
                         let sid = target.from_step.as_deref().unwrap_or("");
                         self.result(ctx, sid).map_or(Vec::new(), |r| r.picked.clone())
                     };
-                    let targets: Vec<CardId> = targets.into_iter().filter(|&t| self.on_field(t)).collect();
+                    let targets: Vec<CardId> = targets.into_iter().filter(|&t| self.on_field(t) && self.matches(t, &target.filter)).collect();
                     self.record(ctx, id.as_deref(), targets.clone(), Vec::new(), !targets.is_empty());
                     self.tasks.push(Task::ApplyActs { ctx, targets, acts });
                     return;
@@ -485,6 +490,7 @@ impl State {
                         // 書かれていなければ要らない（仕様メモ A14）。
                         def.card_type == CardType::Character
                             && self.matches(c, filter)
+                            && !self.excluded(ctrl, def)
                             && (!*req_met || self.meets_req(ctrl, def))
                     })
                     .collect();
@@ -562,6 +568,9 @@ impl State {
                 if *to != Dest::Hand {
                     cands.retain(|&c| self.cards[c as usize].def.card_type != CardType::Event);
                 }
+                if !matches!(to, Dest::Hand | Dest::Trash | Dest::Top) {
+                    cands.retain(|&c| !self.excluded(ctrl, self.cards[c as usize].def));
+                }
                 let max = (*max).min(cands.len() as u8);
                 let min = (*min).min(max);
                 if max > 0 {
@@ -578,19 +587,40 @@ impl State {
                     self.record(ctx, Some(id.as_str()), Vec::new(), Vec::new(), false);
                 }
             }
-            Step::Choose { options, max } => {
+            Step::Choose { options, max, max_if, max_per_own_trait } => {
                 let n = options.len() as u8;
                 let name = self.cards[src as usize].def.name.as_str();
-                let usable = |i: u8| {
-                    options[i as usize].once_by_name.as_deref().is_none_or(|oid| !self.once_by_name.contains(&(ctrl, name, oid)))
-                };
-                let mut sets: Vec<Vec<u8>> = (0..n).filter(|&i| usable(i)).map(|i| vec![i]).collect();
-                if *max >= 2 {
-                    for i in 0..n {
-                        for j in i + 1..n {
-                            if usable(i) && usable(j) {
-                                sets.push(vec![i, j]);
-                            }
+                let mut max = *max;
+                if let Some(mi) = max_if {
+                    if self.ctx_cond(ctx, &mi.cond) {
+                        max = mi.max;
+                    }
+                }
+                if let Some(t) = max_per_own_trait {
+                    let p = &self.players[ctrl as usize];
+                    max = p.front.iter().chain(&p.energy).filter(|&&c| self.cards[c as usize].def.traits.contains(t)).count() as u8;
+                }
+                let usable: Vec<u8> = (0..n)
+                    .filter(|&i| {
+                        options[i as usize].once_by_name.as_deref().is_none_or(|oid| !self.once_by_name.contains(&(ctrl, name, oid)))
+                    })
+                    .collect();
+                // 1つ、2つ、…と少ない順に、上から順の組み合わせを並べる。
+                let mut sets: Vec<Vec<u8>> = Vec::new();
+                for k in 1..=(max as usize).min(usable.len()) {
+                    let mut idx: Vec<usize> = (0..k).collect();
+                    loop {
+                        sets.push(idx.iter().map(|&i| usable[i]).collect());
+                        let mut i = k;
+                        while i > 0 && idx[i - 1] == usable.len() - k + i - 1 {
+                            i -= 1;
+                        }
+                        if i == 0 {
+                            break;
+                        }
+                        idx[i - 1] += 1;
+                        for j in i..k {
+                            idx[j] = idx[j - 1] + 1;
                         }
                     }
                 }
@@ -657,6 +687,28 @@ impl State {
                     self.decision = Decision::Select { player, cands, chosen: Vec::new(), min: lo, max: hi, purpose };
                 } else {
                     self.record(ctx, id.as_deref(), Vec::new(), Vec::new(), false);
+                }
+            }
+            Step::RaidOntoSelf { filter, bp } => {
+                if !self.on_field(src) {
+                    return;
+                }
+                let raided = self.players[ctrl as usize].raided_names.clone();
+                let cands: Vec<CardId> = self.players[ctrl as usize]
+                    .hand
+                    .iter()
+                    .copied()
+                    .filter(|&c| {
+                        let def = self.cards[c as usize].def;
+                        def.raid.is_some()
+                            && self.matches(c, filter)
+                            && !raided.contains(&def.name.as_str())
+                            && self.raid_targets(ctrl, c).contains(&src)
+                    })
+                    .collect();
+                if !cands.is_empty() {
+                    let purpose = SelectFor::RaidOntoSelf { onto: src, bp: *bp };
+                    self.decision = Decision::Select { player, cands, chosen: Vec::new(), min: 0, max: 1, purpose };
                 }
             }
             Step::ThisToRemoved => {
@@ -916,6 +968,10 @@ impl State {
                     Act::LockMove => self.cards[t as usize].move_lock = Some(self.ctxs[ctx].controller),
                     Act::ToHand => self.leave_field(t, Area::Hand),
                     Act::ToRemoved => self.remove_to_area(t),
+                    Act::GrantUntilNextTurn { effect } => {
+                        let until = self.ctxs[ctx].controller;
+                        self.cards[t as usize].long_grants.push((effect.clone(), until));
+                    }
                     Act::SilenceUntilNextTurn => self.cards[t as usize].silenced = Some(self.ctxs[ctx].controller),
                     Act::SwapWithSource => {
                         let src = self.ctxs[ctx].source;
@@ -983,8 +1039,11 @@ impl State {
         // フィールドはエナジーLにレストで登場する（A16）。
         // 「このフィールドはアクティブで場に登場させる」は、手札から使ったときだけ（霊王宮）。
         let def = self.cards[card as usize].def;
-        let (line, rested) =
-            if def.card_type == CardType::Field { (Line::Energy, !(def.enters_active && !by_effect)) } else { (line, rested) };
+        let (line, rested) = if def.card_type == CardType::Field {
+            (Line::Energy, !(def.enters_active && !by_effect))
+        } else {
+            (line, rested && !(def.enters_active && !by_effect))
+        };
         if self.line(owner, line).len() >= LINE_MAX {
             let cands = self.line(owner, line).clone();
             self.decision = Decision::Remove { player: owner, cands, purpose: RemoveFor::Place { card, line, rested, by_effect } };
@@ -1043,6 +1102,8 @@ impl State {
             onto
         };
         self.players[owner as usize].raids += 1;
+        let rname = self.cards[card as usize].def.name.as_str();
+        self.players[owner as usize].raided_names.push(rname);
         self.put(card, Area::Stack);
         let p = &mut self.players[owner as usize];
         p.stack.retain(|&x| x != card);
@@ -1104,6 +1165,15 @@ impl State {
                 }
                 let raided = self.is_raided(attacker);
                 self.fire(attacker, Event::OnBattleWin, None, None, raided);
+                let mut n = 0;
+                self.for_each_static(attacker, |s| {
+                    if let Static::OnBattleWinDraw { count } = s {
+                        n += *count;
+                    }
+                });
+                if n > 0 {
+                    self.draw(self.cards[attacker as usize].owner, n);
+                }
                 // 勝ったら「退場 → 【退場時】→ 【インパクト】」の順（Q74）。
                 let impact =
                     if self.has_keyword(b, Keyword::ImpactNullify) { 0 } else { self.keyword_value(attacker, Keyword::Impact) };
@@ -1155,6 +1225,7 @@ impl State {
             if c.silenced == Some(p) {
                 c.silenced = None;
             }
+            c.long_grants.retain(|(_, until)| *until != p);
         }
         if !(is_first && t == 1) {
             if self.players[p as usize].deck.is_empty() {
@@ -1206,6 +1277,7 @@ impl State {
             p.deck_to_hand_by.clear();
             p.discarded_by_effect = 0;
             p.main_end_discards.clear();
+            p.raided_names.clear();
         }
         self.once_by_name.clear();
         self.once_per_card.clear();
@@ -1292,6 +1364,8 @@ impl State {
             }
             (Decision::Block { attacker, .. }, Action::NoBlock) => {
                 self.tasks.push(Task::Battle { attacker, blocker: None });
+                let raided = self.is_raided(attacker);
+                self.fire(attacker, Event::OnUnblocked, None, None, raided);
             }
             (Decision::PickLife { player, defender, left }, Action::PickLife { card }) => {
                 self.put(*card, Area::Revealed);
@@ -1437,7 +1511,7 @@ impl State {
         let (mut ap_used, mut req_used) = (false, false);
         for e in effects {
             let consumed = match &e {
-                PlayerEffect::NextApDown { filter, .. } if !ap_used && self.matches(card, filter) => {
+                PlayerEffect::NextApDown { filter, raid_only, .. } if !ap_used && (via_raid || !*raid_only) && self.matches(card, filter) => {
                     ap_used = true;
                     true
                 }
@@ -1644,6 +1718,13 @@ impl State {
                 for &c in chosen.iter().rev() {
                     self.put(c, Area::Stack);
                     self.tasks.push(Task::AskLine { card: c, rested, raid: allow_raid });
+                }
+            }
+            SelectFor::RaidOntoSelf { onto, bp } => {
+                if let Some(&card) = chosen.first() {
+                    self.tasks.push(Task::AddBp { card, amount: bp });
+                    self.put(card, Area::Stack);
+                    self.tasks.push(Task::RaidStack { card, onto, by_effect: true });
                 }
             }
             SelectFor::RaidTarget { card } => {

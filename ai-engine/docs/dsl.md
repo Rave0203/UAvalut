@@ -28,7 +28,8 @@ Rust側の型は [src/card.rs](../src/card.rs)。知らない項目名がある�
 | `traits` | 特徴（［大グレン団］など） |
 | `useCondition` | イベントを使える条件（098） |
 | `reprints` | 同じ効果の再録カードの番号。デッキではどちらの番号でも使える |
-| `entersActive` | 手札から使ったとき、アクティブで場に登場する（霊王宮。効果で登場させるときは効果の指定どおり） |
+| `entersActive` | 手札から使ったとき、アクティブで場に登場する（霊王宮、4ヨーコ。効果で登場させるときは効果の指定どおり） |
+| `excludes` | その名前のカードが自分の場かレイド元にあると、このカードは登場できない。このカードが場にあると、その名前のカードは登場できない（ニア。P23） |
 | `abilities` | 効果の一覧（下の2） |
 | `trigger` | トリガー。`kind` は種類（デッキの枚数制限とログ用）、`steps` は中身 |
 
@@ -62,6 +63,7 @@ Rust側の型は [src/card.rs](../src/card.rs)。知らない項目名がある�
 | `CONTINUOUS` | 常に働く。`zone: "HAND"` なら手札にある間だけ（消費APの軽減） |
 | `EVENT_USE` | イベントを使った時 |
 | `ON_BLOCK` | 【ブロック時】（ブロックするキャラを指定してレストにしたあと、バトルの前） |
+| `ON_UNBLOCKED` | このキャラのアタックがブロックされなかった時（【ブロック時】と同じタイミング。P20） |
 | `ON_DISCARDED_FROM_HAND` | このカードが手札から場外に置かれた時。`byColor` を付けると、自分のその色のカードの効果（コストを含む）で置かれたときだけ（016） |
 
 # 3. 条件（condition）
@@ -100,6 +102,8 @@ Rust側の型は [src/card.rs](../src/card.rs)。知らない項目名がある�
 | `OWN_COUNT_AT_LEAST` | 自分の場（`line` で絞れる）で `filter` に合うキャラが `count` 枚以上。`excludeSelf` ならこのカードを数えない |
 | `SELF_PLAYED_THIS_TURN` | このキャラはこのターンに登場した（レイドも含む） |
 | `OPP_WEAKENED_AT_LEAST` | 相手のフロントLに、元々のBPより今のBPが低いキャラが `count` 枚以上ある |
+| `FIRST_ATTACK_THIS_TURN` | このターンで最初の自分のキャラのアタック（P21） |
+| `DECK_AT_MOST` | 自分の山札が `count` 枚以下 |
 | `OPP_FIELD_HAS_COLOR` | 相手の場に `colors` のどれかの色のカードがある |
 | `REMOVED_AT_LEAST` | 自分のリムーブエリアのカードが `count` 枚以上。`trait` でその特徴のカードだけ、`distinct` なら異なるカード名の種類で数える |
 
@@ -125,13 +129,14 @@ Rust側の型は [src/card.rs](../src/card.rs)。知らない項目名がある�
 | `MILL` | 山札の上から `min`〜`max` 枚を場外に置く（枚数を選ぶ） |
 | `FETCH` | `from`（`HAND` / `TRASH`）から `filter` に合うカードを `min`〜`max` 枚選び、`to` へ。`fromStep` ならその処理で場外に置いたカードからだけ選ぶ |
 | `MAY_PAY_AP` | APを `amount` 払ってもよい。払ったら中の `steps` を行う |
-| `CHOOSE` | `options` から1つ（`max` が2なら2つまで）選び、選んだものを上から順に行う（A28）。`onceByName` を付けた選択肢は、同じ名前のカード全体で1ターン1回だけ選べる |
+| `CHOOSE` | `options` から1つ（`max` が2なら2つまで）選び、選んだものを上から順に行う（A28）。同じものは2回選べない（P27）。`maxIf`（`cond` を満たせば `max` に代わる）、`maxPerOwnTrait`（自分の場のその特徴のカード1枚につき1つまで）でも数を決められる。`onceByName` を付けた選択肢は、同じ名前のカード全体で1ターン1回だけ選べる |
 | `HAND_TO_DECK_TOP` | 手札を `count` 枚、山札の上に置く |
 | `OPP_DISCARD` | 相手が自分の手札を `count` 枚選んで場外に置く |
 | `TRASH_TO_REMOVED` | 場外のカードを `min`〜`max` 枚リムーブエリアに置く（`max` を省くと望む枚数） |
 | `DECLARE_REVEAL` | 必要エナジーの数を1つ宣言して山札の上を `count` 枚（省くと1枚）公開する。同じ数のカード1枚を手札に加え、残りは `rest`（`TOP`（省略時）か `TRASH`）へ。`optional` なら加えなくてもよい（A30・P18） |
 | `HAND_TO_REMOVED` | 手札から `filter` に合うカードを `min`〜`max` 枚リムーブエリアに置く（`max` を省くと望む枚数） |
 | `THIS_TO_REMOVED` | 場外にあるこのカードをリムーブエリアに置く（4-056） |
+| `RAID_ONTO_SELF` | 手札から `filter` に合うカード1枚までを、APも必要エナジーも払わずにこのキャラにレイドさせ、そのキャラをこのターン BP+`bp`。このターンにレイドしたキャラと同じ名前のカードは選べない（3シモン。P26） |
 | `DELAYED_KO_RETREAT` | `fromStep` で選んだ相手のキャラを、次の相手のターン開始時に退場させ、このキャラをレストにしてエナジーLに移す（砕蜂。P16） |
 | `REVEAL_TOP_PLAY` | 山札の上を1枚公開して手札に加える。`filter` に合い必要エナジーを満たすなら、代わりにレストで登場させるかレイドさせてもよい |
 | `AT_ATTACK_START_ACTIVATE_AP` | このターンのアタックフェイズ開始時に、APカードを `count` 枚アクティブにする |
@@ -147,7 +152,7 @@ Rust側の型は [src/card.rs](../src/card.rs)。知らない項目名がある�
 
 | `kind` | 内容 |
 |---|---|
-| `NEXT_AP_DOWN` | 次に手札から使う `filter` に合うカードの消費APが `amount` 少ない（A26） |
+| `NEXT_AP_DOWN` | 次に手札から使う `filter` に合うカードの消費APが `amount` 少ない（A26）。`raidOnly` なら手札からレイドするときだけ（P28） |
 | `NEXT_REQ_DOWN` | 次に手札から使う `filter` に合うカードの必要エナジーが `amount` 少ない |
 | `NO_AP_BY_EFFECT` | 自分のAPカードが効果でアクティブにならない |
 | `PROTECT_NAME` | 相手が効果で自分の `name` を選ぶとき、相手は手札を1枚場外に置かないと選べない（A31） |
@@ -167,9 +172,9 @@ Rust側の型は [src/card.rs](../src/card.rs)。知らない項目名がある�
 | `bpMaxUp` | 絞り込みのBPの上限を引き上げる。`cases` は条件を満たす中で一番大きい値、`perOwnName` は自分の場の `name` 1枚につき `amount`、`perStep` は前の処理 `step` で選んだ・置いた1枚につき `amount` |
 | `filter` | 下の絞り込み |
 
-`do` の動作: `ACTIVATE`（アクティブにする）、`REST`、`FREEZE`（次の1回アクティブにならない）、`KO`（退場）、`MOVE_LINE`（別のラインへ。満杯なら仕様メモ A1 の手順）、`BP`（このターン中BPを `amount` 増やす。`perStep` ならその処理で選んだ枚数を掛ける）、`GRANT`（このターン中 `static` の効果を与える）、`TO_DECK_TOP`（山札の上へ）、`FIRE_ON_PLAY`（そのキャラの【登場時】を発動する）、`TOP_TO_TRASH`（レイド状態のキャラの一番上だけを場外へ。A25）、`LOCK_MOVE`（効果を使った側の次のターン開始時まで移動できない）、`TO_HAND`（手札に戻す）、`SWAP_WITH_SOURCE`（効果を持つこのカードと位置を入れ替える。085）、`BP_UNTIL_NEXT_TURN`（効果を使った側の次のターン開始時まで BP を `amount` 増やす。087）、`TO_REMOVED`（リムーブエリアに置く）、`SILENCE_UNTIL_NEXT_TURN`（効果を使った側の次のターン開始時まで、元々の効果を全て失い、アタックもブロックもできない。P13）。`MOVE_LINE` だけの `ACT_ON` で2枚以上選んだときは、同時に移動する（Q2530）。
+`do` の動作: `ACTIVATE`（アクティブにする）、`REST`、`FREEZE`（次の1回アクティブにならない）、`KO`（退場）、`MOVE_LINE`（別のラインへ。満杯なら仕様メモ A1 の手順）、`BP`（このターン中BPを `amount` 増やす。`perStep` ならその処理で選んだ枚数を掛ける）、`GRANT`（このターン中 `static` の効果を与える）、`TO_DECK_TOP`（山札の上へ）、`FIRE_ON_PLAY`（そのキャラの【登場時】を発動する）、`TOP_TO_TRASH`（レイド状態のキャラの一番上だけを場外へ。A25）、`LOCK_MOVE`（効果を使った側の次のターン開始時まで移動できない）、`TO_HAND`（手札に戻す）、`SWAP_WITH_SOURCE`（効果を持つこのカードと位置を入れ替える。085）、`BP_UNTIL_NEXT_TURN`（効果を使った側の次のターン開始時まで BP を `amount` 増やす。087）、`TO_REMOVED`（リムーブエリアに置く）、`GRANT_UNTIL_NEXT_TURN`（効果を使った側の次のターン開始時まで `static` の効果を与える。P22）、`SILENCE_UNTIL_NEXT_TURN`（効果を使った側の次のターン開始時まで、元々の効果を全て失い、アタックもブロックもできない。P13）。`MOVE_LINE` だけの `ACT_ON` で2枚以上選んだときは、同時に移動する（Q2530）。
 
-`filter`（絞り込み）: `type`、`types`（どれかの種類）、`name`、`names`（どれかの名前）、`trait`（特徴）、`color`、`bpMin`、`bpMax`、`reqMin`、`reqMax`、`apEq`、`hasRaid`（【レイド】を持つ）、`raided`（レイド状態）、`keyword`（`STEP` など）、`notAttacked`（このターンまだアタックしていない）、`rested`（`false` ならアクティブのもの）、`genEq`（元々の発生エナジーがこの数）、`noTrait`（`true` なら特徴を持たないもの）、`any`（どれかの絞り込みに合う。〔〈A〉か〈B〉か［特徴：C］〕）、`reqMaxPerRemovedTrait`（`reqMax` を、リムーブエリアにあるこの特徴の異なるカード名1種類につき1上げる）。名前の比べ方では `aliases` も見る。`type: "EVENT"` は `alsoEvent` のカードにも合う。フィールドは `type` か `types` で `FIELD` を指定したときだけ選ばれる。
+`filter`（絞り込み）: `type`、`types`（どれかの種類）、`name`、`names`（どれかの名前）、`trait`（特徴）、`color`、`bpMin`、`bpMax`、`reqMin`、`reqMax`、`apEq`、`hasRaid`（【レイド】を持つ）、`raided`（レイド状態）、`keyword`（`STEP` など）、`notAttacked`（このターンまだアタックしていない）、`rested`（`false` ならアクティブのもの）、`genEq`（元々の発生エナジーがこの数）、`noTrait`（`true` なら特徴を持たないもの）、`nameOrBase`（その名前か、レイド元にその名前があるキャラ）、`any`（どれかの絞り込みに合う。〔〈A〉か〈B〉か［特徴：C］〕）、`reqMaxPerRemovedTrait`（`reqMax` を、リムーブエリアにあるこの特徴の異なるカード名1種類につき1上げる）。名前の比べ方では `aliases` も見る。`type: "EVENT"` は `alsoEvent` のカードにも合う。フィールドは `type` か `types` で `FIELD` を指定したときだけ選ばれる。
 
 # 5. 常に働く効果（statics）
 
@@ -186,6 +191,9 @@ Rust側の型は [src/card.rs](../src/card.rs)。知らない項目名がある�
 | `LEAVE_REPLACE_FACE_DOWN` | BP500以上のこのキャラが場を離れる場合、代わりに下の裏向きのカードを1枚場外に置いてもよい（A17） |
 | `KO_AT_MAIN_END` | 「メインフェイズ終了時、このキャラを退場させる。」（028・076） |
 | `GEN_IN_FRONT` | このキャラはフロントLでもエナジーを発生させる（080・081） |
+| `ON_BATTLE_WIN_DRAW` | 「このキャラがアタックしてバトルに勝利した時、カードを `count` 枚引く。」（4ヨーコで与える） |
+| `CANNOT_ATTACK` | このキャラはアタックできない（3シモンは条件付きで使う） |
+| `RAID_HOST` | `names` の【レイド】を持つカードが、このキャラにもレイドできる（ロシウ。P24） |
 | `ON_ATTACK_DRAW` | 「【アタック時】カードを `count` 枚まで引く。」（030 で与える。いつも引く） |
 
 `scope` を付けた常に働く効果は、「選ばれない」（010）のほか、自分の場の `zones` にある `filter` に合うカード（このカードも含む。`excludeSelf` で除ける）に `statics` が働く（081）。この場合の `filter` には BP を使えない。
