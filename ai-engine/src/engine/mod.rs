@@ -12,7 +12,7 @@ mod exec;
 mod legal;
 mod query;
 
-use crate::card::{Ability, Act, Card, ChoiceOption, Color, Dest, InsteadIf, Line, PlayerEffect, Static, Step};
+use crate::card::{Ability, Act, Card, ChoiceOption, Color, DeclareRest, Dest, InsteadIf, Line, PlayerEffect, Static, Step};
 use crate::db::CardDb;
 use crate::rng::Rng;
 pub use crate::testcase::Phase;
@@ -83,6 +83,10 @@ pub struct Inst {
     pub left_raid_base: Option<CardId>,
     /// 最後に場に登場した（レイドも含む）通算のターン数。
     pub played_turn: u32,
+    /// このプレイヤーの次のターン開始時まで、元々の効果を全て失い、アタックもブロックもできない（4-057）。
+    pub silenced: Option<u8>,
+    /// このターンにブロックした回数（【2回ブロック】）。
+    pub blocks: u8,
 }
 
 /// 手札から使ったカードの記録（直前に使ったカードの判定用）。
@@ -137,6 +141,8 @@ pub struct Player {
     pub discarded_by_effect: u8,
     /// このターンのメインフェイズ終了時に、手札を全て場外に置く効果（効果を出したカードの色）。
     pub main_end_discards: Vec<Color>,
+    /// 次の相手のターン開始時に退場させる相手のキャラと、そのあとエナジーLに移すこのプレイヤーのキャラ（砕蜂）。
+    pub delayed_ko: Vec<(CardId, CardId)>,
 }
 
 /// 【レイド】トリガーの使い方。
@@ -233,7 +239,7 @@ pub enum OptionFor {
     /// 選択肢の組み合わせ（上から順）。
     Choose { ctx: usize, sets: Vec<Vec<u8>>, options: &'static [ChoiceOption] },
     /// 指定する必要エナジーの数（index そのもの）。
-    Declare { ctx: usize },
+    Declare { ctx: usize, id: Option<&'static str>, count: u8, optional: bool, rest: DeclareRest },
     /// 0: 手札に加える、1: レストでフロントL、2: レストでエナジーL、3以降: レイド。
     RevealPlay { card: CardId, raid_onto: Vec<CardId> },
 }
@@ -377,6 +383,8 @@ pub(crate) enum Task {
     FireEndOfAttack,
     /// メインフェイズ終了時の処理（手札を全て場外に置く、退場させる）。
     MainEnd,
+    /// ターン開始時に、相手が予約した退場と移動を行う（砕蜂）。
+    DelayedKo,
     /// 場外に置いた手札の分だけ、相手のキャラを選んだ代わりの支払い（A31）。
     ProtectCost { player: u8, n: u8 },
     // ゲームの流れ（ここに来たら、発動した効果を先に処理する）
@@ -462,6 +470,8 @@ pub struct State {
     pub(crate) once_per_card: Vec<(CardId, &'static str)>,
     /// この試合のカードに、自分の場のほかのカードにも及ぶ常に働く効果（081）があるか。無ければその確認を省く（速さのため）。
     pub(crate) scoped_in_game: bool,
+    /// 「元々のBPよりBPが低い」を数えている途中（お互いのその条件が相手のBPを見合って回り続けないよう、途中は満たさないとみなす）。
+    pub(crate) weak_guard: std::cell::Cell<bool>,
     /// この試合のカードに、フロントLでもエナジーを発生させうるものがあるか。
     pub(crate) front_gen_in_game: bool,
 }
@@ -489,6 +499,7 @@ impl State {
             once_by_name: Vec::new(),
             once_per_card: Vec::new(),
             scoped_in_game: false,
+            weak_guard: std::cell::Cell::new(false),
             front_gen_in_game: false,
         }
     }
@@ -519,6 +530,8 @@ impl State {
             discarded_by: None,
             left_raid_base: None,
             played_turn: 0,
+            silenced: None,
+            blocks: 0,
         });
         self.put(id, area);
         self.cards[id as usize].known_in_deck = false;

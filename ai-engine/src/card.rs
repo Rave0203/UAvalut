@@ -61,6 +61,9 @@ pub struct Card {
     /// 同じ効果の再録カードの番号（UA59ST/UPD-1-099 など）。デッキではどちらの番号でも使える。
     #[serde(default)]
     pub reprints: Vec<String>,
+    /// 手札から使ったとき、アクティブで場に登場する（霊王宮）。
+    #[serde(default)]
+    pub enters_active: bool,
     pub abilities: Vec<Ability>,
     pub trigger: Trigger,
     /// 自分の場のほかのカードにも及ぶ「常に働く効果」（scope 付き）を持つか。読み込んだあとに db.rs が決める。
@@ -204,6 +207,8 @@ pub enum Cost {
     },
     /// APを払う。
     PayAp { amount: u8 },
+    /// このカードを退場させる。
+    KoSelf,
 }
 
 #[derive(Debug, Deserialize)]
@@ -288,6 +293,18 @@ pub enum Condition {
     },
     /// このキャラはこのターンに登場した（レイドも含む）。
     SelfPlayedThisTurn,
+    /// 相手のフロントLに、元々のBPより今のBPが低いキャラが `count` 枚以上ある。
+    OppWeakenedAtLeast { count: u8 },
+    /// 相手の場（フロントLとエナジーL）に、どれかの色のカードがある。
+    OppFieldHasColor { colors: Vec<Color> },
+    /// 自分のリムーブエリアのカードが `count` 枚以上。`trait` があればその特徴のカードだけ、`distinct` なら異なるカード名の数。
+    RemovedAtLeast {
+        count: u8,
+        #[serde(rename = "trait")]
+        trait_: Option<String>,
+        #[serde(default)]
+        distinct: bool,
+    },
 }
 
 /// 処理の実行条件（`if`）。
@@ -298,6 +315,9 @@ pub struct StepIf {
     pub step: Option<String>,
     /// その処理で選んだ枚数の下限。
     pub picked: Option<u8>,
+    /// その処理で選んだ枚数の上限（0 なら「選ばなかった場合」）。
+    #[serde(rename = "pickedMax")]
+    pub picked_max: Option<u8>,
     /// その処理を実行したか。
     pub done: Option<bool>,
     /// 条件。
@@ -316,6 +336,9 @@ pub struct StepIf {
 pub enum Step {
     Draw {
         count: u8,
+        /// 前の処理で選んだ・置いた1枚につき count 枚引く。
+        #[serde(rename = "perStep")]
+        per_step: Option<String>,
         #[serde(rename = "if")]
         when: Option<StepIf>,
     },
@@ -428,8 +451,31 @@ pub enum Step {
     OppDiscard { count: u8 },
     /// 場外のカードを min〜max 枚リムーブエリアに置く（max を省くと望む枚数）。
     TrashToRemoved { id: Option<String>, min: u8, max: Option<u8>, filter: Option<Filter> },
-    /// 必要エナジーの数を1つ指定し、山札の上を1枚公開する。同じなら手札に加え、違えば山札の上に戻す（A30）。
-    DeclareReveal,
+    /// 必要エナジーの数を1つ指定し、山札の上から count 枚（省くと1枚）公開する。同じ数のカードを1枚手札に加え、
+    /// 残りは rest（省くと山札の上）へ。`optional` なら加えなくてもよい（A30・1-060・2-060）。
+    DeclareReveal {
+        id: Option<String>,
+        #[serde(default = "one")]
+        count: u8,
+        #[serde(default)]
+        optional: bool,
+        #[serde(default)]
+        rest: DeclareRest,
+    },
+    /// 手札から min〜max 枚（filter に合うもの）をリムーブエリアに置く（max を省くと望む枚数）。
+    HandToRemoved {
+        id: Option<String>,
+        min: u8,
+        max: Option<u8>,
+        filter: Option<Filter>,
+        #[serde(rename = "if")]
+        when: Option<StepIf>,
+    },
+    /// 場外にあるこのカードを、リムーブエリアに置く（4-056）。
+    ThisToRemoved,
+    /// 前の処理で選んだ相手のキャラを、次の相手のターン開始時に退場させ、このキャラをレストにしエナジーLに移動させる（砕蜂）。
+    #[serde(rename_all = "camelCase")]
+    DelayedKoRetreat { from_step: String },
     /// 山札の上を1枚公開して手札に加える。それが filter に合い必要エナジーを満たすなら、
     /// 代わりにレストで登場させるかレイドさせてもよい。
     RevealTopPlay { filter: Filter },
@@ -454,6 +500,15 @@ pub enum Step {
 
 fn one() -> u8 {
     1
+}
+
+/// DECLARE_REVEAL で手札に加えなかったカードの行き先。
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DeclareRest {
+    #[default]
+    Top,
+    Trash,
 }
 
 /// 選択肢1つ。
@@ -484,6 +539,8 @@ pub enum RestTo {
     /// 望む順で山札の上へ。
     Top,
     Trash,
+    /// 見ているまま残す（次の LOOK_TOP の count 0 で、残りから選ぶ。技術開発局・霊王宮）。
+    Keep,
 }
 
 /// カードを探す場所。
@@ -595,6 +652,15 @@ pub struct BpMaxUp {
     pub cases: Vec<BpMaxCase>,
     /// 自分の場のこの名前1枚につき、上限を amount 上げる。
     pub per_own_name: Option<PerName>,
+    /// 前の処理で選んだ・置いた1枚につき、上限を amount 上げる。
+    pub per_step: Option<PerStep>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PerStep {
+    pub step: String,
+    pub amount: u32,
 }
 
 #[derive(Debug, Deserialize)]
@@ -648,6 +714,13 @@ pub struct Filter {
     pub rested: Option<bool>,
     /// 元々の発生エナジー（印刷された数）がこの値（081）。
     pub gen_eq: Option<u8>,
+    /// 特徴を持たない（true）か、持つ（false）。
+    pub no_trait: Option<bool>,
+    /// どれかに合う（〔〈A〉か〈B〉か［特徴：C］〕）。
+    #[serde(default)]
+    pub any: Vec<Filter>,
+    /// 必要エナジーの上限 req_max を、自分のリムーブエリアにあるこの特徴の異なるカード名1種類につき1上げる（4-056）。
+    pub req_max_per_removed_trait: Option<String>,
 }
 
 /// ACT_ON で対象に行う動作。
@@ -679,6 +752,10 @@ pub enum Act {
     SwapWithSource,
     /// 次の（効果を使った側の）自分のターン開始時まで、BPを amount 増やす（087）。
     BpUntilNextTurn { amount: i32 },
+    /// リムーブエリアに置く。
+    ToRemoved,
+    /// 次の（効果を使った側の）自分のターン開始時まで、元々の効果を全て失い、アタックもブロックもできない（4-057）。
+    SilenceUntilNextTurn,
     Grant {
         #[serde(rename = "static")]
         effect: Static,
@@ -741,6 +818,8 @@ pub enum Keyword {
     AttackFromEnergy,
     /// 【2回アタック】（このターン初めてアタックした時、アクティブにする。Q79）。
     DoubleAttack,
+    /// 【2回ブロック】（このターン初めてブロックした時、アクティブにする）。
+    DoubleBlock,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

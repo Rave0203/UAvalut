@@ -632,7 +632,7 @@ impl RuleAgent {
             match c {
                 Cost::RestSelf if s.cards[card as usize].area == Area::Front => cost += Self::front_value(s, card),
                 Cost::RestSelf => {}
-                Cost::PayAp { .. } => return -1,
+                Cost::PayAp { .. } | Cost::KoSelf => return -1,
                 Cost::Discard { count, .. } => {
                     // 捨てたあとも手札が残るときだけ使う。
                     if pl.hand.len() <= *count as usize {

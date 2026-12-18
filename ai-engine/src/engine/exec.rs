@@ -1,7 +1,7 @@
 //! 処理を進める部分。行動を受け取る `apply` と、自動で進める `run`。
 
 use super::*;
-use crate::card::{CardState, CardType, Condition, Cost, Dest, Event, FromZone, Keyword, PlayerEffect, RestTo, StepIf};
+use crate::card::{CardState, CardType, Condition, Cost, DeclareRest, Dest, Event, FromZone, Keyword, PlayerEffect, RestTo, StepIf};
 
 fn other(line: Line) -> Line {
     match line {
@@ -206,6 +206,26 @@ impl State {
                 }
             }
             Task::StartPhase => self.start_phase(),
+            Task::DelayedKo => {
+                let q = 1 - self.active as usize;
+                let list = std::mem::take(&mut self.players[q].delayed_ko);
+                let mut moves = Vec::new();
+                for (target, src) in list {
+                    // レイドされていれば（一番上が別のカードになっていれば）退場しない（Q565）。
+                    if self.on_field(target) {
+                        self.ko(target);
+                    }
+                    if self.on_field(src) && !moves.contains(&src) {
+                        self.cards[src as usize].rested = true;
+                        if self.cards[src as usize].area == Area::Front {
+                            moves.push(src);
+                        }
+                    }
+                }
+                if !moves.is_empty() {
+                    self.tasks.push(Task::MoveCards { player: q as u8, cards: moves });
+                }
+            }
             Task::EnterMove => {
                 self.phase = Phase::Move;
                 self.clear_ctxs();
@@ -336,9 +356,13 @@ impl State {
         };
         let player = ctrl;
         match step {
-            Step::Draw { count, when } => {
+            Step::Draw { count, per_step, when } => {
                 if self.step_if_ok(ctx, when) {
-                    self.draw(ctrl, *count);
+                    let k = match per_step {
+                        Some(sid) => self.result(ctx, sid).map_or(0, |r| r.picked.len() as u8),
+                        None => 1,
+                    };
+                    self.draw(ctrl, *count * k);
                 }
             }
             Step::Discard { id, count, min, exact, filter, when } => {
@@ -408,7 +432,11 @@ impl State {
                     self.tasks.push(Task::ApplyActs { ctx, targets, acts });
                     return;
                 }
-                let cands = self.candidates(ctrl, src, by_char, target);
+                let plus = match target.bp_max_up.as_ref().and_then(|u| u.per_step.as_ref()) {
+                    Some(ps) => ps.amount * self.result(ctx, &ps.step).map_or(0, |r| r.picked.len() as u32),
+                    None => 0,
+                };
+                let cands = self.candidates_plus(ctrl, src, by_char, target, plus);
                 if target.all {
                     self.record(ctx, id.as_deref(), cands.clone(), Vec::new(), !cands.is_empty());
                     self.tasks.push(Task::ApplyActs { ctx, targets: cands, acts });
@@ -605,10 +633,41 @@ impl State {
                     self.record(ctx, id.as_deref(), Vec::new(), Vec::new(), false);
                 }
             }
-            Step::DeclareReveal => {
+            Step::DeclareReveal { id, count, optional, rest } => {
                 if !self.players[ctrl as usize].deck.is_empty() {
                     let n = self.db.cards.iter().map(|c| c.req).max().unwrap_or(0) + 1;
-                    self.decision = Decision::Choice { player, n, purpose: OptionFor::Declare { ctx } };
+                    let purpose = OptionFor::Declare { ctx, id: id.as_deref(), count: *count, optional: *optional, rest: *rest };
+                    self.decision = Decision::Choice { player, n, purpose };
+                } else {
+                    self.record(ctx, id.as_deref(), Vec::new(), Vec::new(), false);
+                }
+            }
+            Step::HandToRemoved { id, min, max, filter, when } => {
+                if !self.step_if_ok(ctx, when) {
+                    return;
+                }
+                let mut cands = self.players[ctrl as usize].hand.clone();
+                if let Some(f) = filter {
+                    cands.retain(|&c| self.matches(c, f));
+                }
+                let hi = max.unwrap_or(cands.len() as u8).min(cands.len() as u8);
+                let lo = (*min).min(hi);
+                if hi > 0 {
+                    let purpose = SelectFor::ToRemoved { ctx, id: id.as_deref() };
+                    self.decision = Decision::Select { player, cands, chosen: Vec::new(), min: lo, max: hi, purpose };
+                } else {
+                    self.record(ctx, id.as_deref(), Vec::new(), Vec::new(), false);
+                }
+            }
+            Step::ThisToRemoved => {
+                if self.cards[src as usize].area == Area::Trash {
+                    self.put(src, Area::Removed);
+                }
+            }
+            Step::DelayedKoRetreat { from_step } => {
+                let targets = self.result(ctx, from_step).map_or(Vec::new(), |r| r.picked.clone());
+                for t in targets {
+                    self.players[ctrl as usize].delayed_ko.push((t, src));
                 }
             }
             Step::RevealTopPlay { filter } => {
@@ -750,6 +809,7 @@ impl State {
                 }
             }
             RestTo::Top => order_top = others,
+            RestTo::Keep => {}
         }
         match to {
             Dest::Hand => {
@@ -855,6 +915,8 @@ impl State {
                     Act::TopToTrash => self.leave_top(t, Area::Trash),
                     Act::LockMove => self.cards[t as usize].move_lock = Some(self.ctxs[ctx].controller),
                     Act::ToHand => self.leave_field(t, Area::Hand),
+                    Act::ToRemoved => self.remove_to_area(t),
+                    Act::SilenceUntilNextTurn => self.cards[t as usize].silenced = Some(self.ctxs[ctx].controller),
                     Act::SwapWithSource => {
                         let src = self.ctxs[ctx].source;
                         let player = self.cards[t as usize].owner;
@@ -919,8 +981,10 @@ impl State {
     fn place(&mut self, card: CardId, line: Line, rested: bool, by_effect: bool) {
         let owner = self.cards[card as usize].owner;
         // フィールドはエナジーLにレストで登場する（A16）。
+        // 「このフィールドはアクティブで場に登場させる」は、手札から使ったときだけ（霊王宮）。
+        let def = self.cards[card as usize].def;
         let (line, rested) =
-            if self.cards[card as usize].def.card_type == CardType::Field { (Line::Energy, true) } else { (line, rested) };
+            if def.card_type == CardType::Field { (Line::Energy, !(def.enters_active && !by_effect)) } else { (line, rested) };
         if self.line(owner, line).len() >= LINE_MAX {
             let cands = self.line(owner, line).clone();
             self.decision = Decision::Remove { player: owner, cands, purpose: RemoveFor::Place { card, line, rested, by_effect } };
@@ -1088,6 +1152,9 @@ impl State {
             if c.bp_long != 0 && c.bp_long_until == p {
                 c.bp_long = 0;
             }
+            if c.silenced == Some(p) {
+                c.silenced = None;
+            }
         }
         if !(is_first && t == 1) {
             if self.players[p as usize].deck.is_empty() {
@@ -1124,6 +1191,7 @@ impl State {
         for c in &mut self.cards {
             c.bp_mod = 0;
             c.grants.clear();
+            c.blocks = 0;
         }
         for p in &mut self.players {
             p.used.clear();
@@ -1148,6 +1216,9 @@ impl State {
             return;
         }
         self.tasks.push(Task::StartPhase);
+        if !self.players[1 - self.active as usize].delayed_ko.is_empty() {
+            self.tasks.push(Task::DelayedKo);
+        }
     }
 
     // ---------- 行動を受け取る ----------
@@ -1212,7 +1283,9 @@ impl State {
                 self.tasks.push(Task::FireEndOfAttack);
             }
             (Decision::Block { attacker, .. }, Action::Block { card }) => {
-                self.cards[*card as usize].rested = true;
+                let first = self.cards[*card as usize].blocks == 0;
+                self.cards[*card as usize].blocks += 1;
+                self.cards[*card as usize].rested = !(first && self.has_keyword(*card, Keyword::DoubleBlock));
                 self.tasks.push(Task::Battle { attacker, blocker: Some(*card) });
                 let raided = self.is_raided(*card);
                 self.fire(*card, Event::OnBlock, None, None, raided);
@@ -1292,15 +1365,42 @@ impl State {
                 },
                 OptionFor::Mill { ctx, id, lo } => self.mill(ctx, id, lo + index),
                 OptionFor::Choose { ctx, sets, options } => self.run_choice(ctx, options, &sets[*index as usize]),
-                OptionFor::Declare { ctx } => {
+                OptionFor::Declare { ctx, id, count, optional, rest } => {
                     let ctrl = self.ctxs[ctx].controller;
-                    let src = self.ctxs[ctx].source;
-                    if let Some(&top) = self.players[ctrl as usize].deck.last() {
-                        // 公開して、数が同じなら手札に加える。違えば山札の上に戻す（そのまま）。
-                        if self.cards[top as usize].def.req == *index {
-                            self.put(top, Area::Hand);
-                            self.players[ctrl as usize].deck_to_hand_by.push(self.cards[src as usize].def);
+                    if count == 1 && !optional && rest == DeclareRest::Top {
+                        // 1枚だけ公開し、同じなら手札に加える。違えば山札の上に戻す（そのまま。A30）。
+                        let src = self.ctxs[ctx].source;
+                        let mut got = Vec::new();
+                        if let Some(&top) = self.players[ctrl as usize].deck.last() {
+                            if self.cards[top as usize].def.req == *index {
+                                self.put(top, Area::Hand);
+                                self.players[ctrl as usize].deck_to_hand_by.push(self.cards[src as usize].def);
+                                got.push(top);
+                            }
                         }
+                        let done = !got.is_empty();
+                        self.record(ctx, id, got, Vec::new(), done);
+                        return;
+                    }
+                    // 公開して、数が同じカードを手札に加える。残りは山札の上（見た順のまま）か場外へ。
+                    for _ in 0..count {
+                        let Some(&top) = self.players[ctrl as usize].deck.last() else { break };
+                        self.put(top, Area::Looking);
+                    }
+                    let cands: Vec<CardId> =
+                        self.players[ctrl as usize].looking.iter().copied().filter(|&c| self.cards[c as usize].def.req == *index).collect();
+                    let rest = match rest {
+                        DeclareRest::Top => RestTo::Top,
+                        DeclareRest::Trash => RestTo::Trash,
+                    };
+                    if cands.is_empty() {
+                        self.finish_look(ctx, id, &[], Dest::Hand, rest);
+                    } else if count == 1 && !optional {
+                        self.finish_look(ctx, id, &cands, Dest::Hand, rest);
+                    } else {
+                        let min = if optional { 0 } else { 1 };
+                        let purpose = SelectFor::LookPick { ctx, id, to: Dest::Hand, rest };
+                        self.decision = Decision::Select { player: ctrl, cands, chosen: Vec::new(), min, max: 1, purpose };
                     }
                 }
                 OptionFor::RevealPlay { card, raid_onto } => match *index {
@@ -1412,6 +1512,7 @@ impl State {
                         Cost::RestSelf => self.cards[card as usize].rested = true,
                         Cost::Discard { count, filter } => discard = Some((*count, filter)),
                         Cost::PayAp { amount } => self.pay_ap_by_effect(ctx, *amount),
+                        Cost::KoSelf => self.ko(card),
                     }
                 }
                 if let Some((n, filter)) = discard {

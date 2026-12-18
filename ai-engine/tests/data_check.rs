@@ -216,6 +216,7 @@ fn check_step_refs(steps: &[Step], ids: &mut HashSet<String>, label: &str) {
             | Step::ActOn { when, .. }
             | Step::ActivateAp { when, .. }
             | Step::DeckTopToLife { when, .. }
+            | Step::HandToRemoved { when, .. }
             | Step::Fetch { when, .. } => when.as_ref(),
             Step::Group { when, .. } => Some(when),
             _ => None,
@@ -228,13 +229,19 @@ fn check_step_refs(steps: &[Step], ids: &mut HashSet<String>, label: &str) {
                 if let Some(r) = &target.from_step {
                     need(r, ids);
                 }
+                if let Some(ps) = target.bp_max_up.as_ref().and_then(|u| u.per_step.as_ref()) {
+                    need(&ps.step, ids);
+                }
                 for a in acts {
                     if let ua_engine::card::Act::Bp { per_step: Some(r), .. } = a {
                         need(r, ids);
                     }
                 }
             }
-            Step::Fetch { from_step: Some(r), .. } | Step::ReenterWithFaceDown { from_step: r } => need(r, ids),
+            Step::Fetch { from_step: Some(r), .. }
+            | Step::ReenterWithFaceDown { from_step: r }
+            | Step::DelayedKoRetreat { from_step: r }
+            | Step::Draw { per_step: Some(r), .. } => need(r, ids),
             _ => {}
         }
         let id = match step {
@@ -245,6 +252,8 @@ fn check_step_refs(steps: &[Step], ids: &mut HashSet<String>, label: &str) {
             | Step::Discard { id, .. }
             | Step::HandToDeckTop { id, .. }
             | Step::TrashToRemoved { id, .. }
+            | Step::HandToRemoved { id, .. }
+            | Step::DeclareReveal { id, .. }
             | Step::RevealTopToBottom { id, .. } => id.clone(),
             Step::May { id, .. } | Step::MayPayAp { id, .. } => Some(id.clone()),
             _ => None,
@@ -294,6 +303,13 @@ fn decks_are_legal_and_known() {
     assert!(unused.is_empty(), "どのデッキにもカードプールにも入っていないカード: {unused:?}");
 }
 
+/// 再録で、言い回しだけが違い効果は同じカード（文を読み比べて確かめたもの）。
+const WORDING_ONLY: &[&str] = &[
+    "UA01DC/BLC-1-040", // 「1枚見て、山札の上か場外に置く」と「1枚見る。そのカードを〜置く」
+    "UA08ST/BLC-1-104", // 「相手に1ダメージ」と「相手プレイヤーに1ダメージ」
+    "EX07BT/BLC-2-050", // 「5枚見て、」と「5枚見る。その中から」
+];
+
 /// カードプールの番号は、どれも cards.json か data/pools/ に書かれている（再録の番号も含む）。
 /// また、プールの番号は cards-data.js の作品と色に合う。
 #[test]
@@ -317,7 +333,9 @@ fn pools_are_complete() {
             assert_eq!(s["work"].as_str().unwrap(), work, "{name}: {no} の作品");
             assert_eq!(s["color"].as_str().unwrap(), color, "{name}: {no} の色");
             assert_eq!(s["name"].as_str().unwrap(), card.name, "{name}: {no} のカード名（再録の番号なら元のカードと同じ名前）");
-            assert_eq!(s["eff"], sim[&card.no]["eff"], "{name}: {no} の効果文（再録の番号なら元のカードと同じ文）");
+            if !WORDING_ONLY.contains(&no.as_str()) {
+                assert_eq!(s["eff"], sim[&card.no]["eff"], "{name}: {no} の効果文（再録の番号なら元のカードと同じ文）");
+            }
         }
         // 作品と色が同じカードは全部入っている（イラスト違い _p は除く）。
         let all: Vec<&String> = sim

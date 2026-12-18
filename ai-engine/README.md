@@ -20,7 +20,7 @@
 | [docs/effects-spec.md](docs/effects-spec.md) | ウマ娘2デッキ29種の効果と共通ルールの読み方。合意済みで、エンジンはこれを正解として作る |
 | [docs/effects-spec-6decks.md](docs/effects-spec-6decks.md) | 追加6デッキ84種の効果と、追加の共通ルール（A16〜A31）の読み方。案の段階 |
 | [docs/effects-spec-pools.md](docs/effects-spec-pools.md) | デッキリストの最適化に使う、カードプール（作品×色）のデッキ外のカードの読み方と、追加の共通ルール（P1〜）。案の段階 |
-| [data/pools/](data/pools/) | カードプールのデッキ外のカード（作品ごとのファイル。今はウマ娘 黄・緑） |
+| [data/pools/](data/pools/) | カードプールのデッキ外のカード（作品ごとのファイル。今はウマ娘 黄・緑と BLEACH 紫） |
 | [docs/rules.md](docs/rules.md) | ターンの流れ、バトル、トリガーなどの基本ルール。公式Q&Aの番号つき |
 | [docs/dsl.md](docs/dsl.md) | cards.json の書き方 |
 | [docs/testcases.md](docs/testcases.md) | テストケースの書き方 |

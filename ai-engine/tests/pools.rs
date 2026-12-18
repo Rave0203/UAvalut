@@ -36,6 +36,30 @@ const SUZUKA3: &str = "UA59ST/UPD-1-104"; // 3スズカ（登場時アクティ�
 const GOLSHI3: &str = "UA59BT/UPD-1-077"; // 3ゴールドシップ
 const TACHYON0: &str = "UA59BT/UPD-1-068"; // 0アグネスタキオン
 
+// BLEACH 紫
+const PFILLER: &str = "UA08ST/BLC-1-107"; // 0斑目志乃＆行木竜ノ介（効果なし、紫1）
+const URAHARA1: &str = "UA04NC/BLC-3-004"; // 1浦原喜助
+const URAHARA2: &str = "UA01DC/BLC-1-037"; // 2浦原喜助（アクティブなら発生エナジー+1）
+const AKON: &str = "UA08BT/BLC-1-044"; // 3阿近
+const SOIFON: &str = "UA08BT/BLC-1-055"; // 4砕蜂
+const KIRINJI1: &str = "UA08BT/BLC-1-056"; // 1麒麟寺天示郎
+const HYOSUBE3: &str = "UA08BT/BLC-1-060"; // 3兵主部一兵衛（数を指定して2枚公開）
+const REIOUKYU: &str = "UA08BT/BLC-1-061"; // 霊王宮
+const GIKAIKYOKU: &str = "UA08BT/BLC-1-063"; // 技術開発局
+const ORIHIME2: &str = "UA08ST/BLC-1-101"; // 2井上織姫（2回ブロック）
+const ICHIGO4: &str = "EX07BT/BLC-2-051"; // 4黒崎一護（リムーブエリアの枚数で【ダメージ】）
+const SENJUMARU1: &str = "UA08BT/BLC-1-057"; // 1修多羅千手丸（零番隊）
+const SENJUMARU4R: &str = "EX07BT/BLC-2-057"; // 4レイド修多羅千手丸
+const SENJUMARU0: &str = "EX07BT/BLC-2-056"; // 0修多羅千手丸
+const SHATATSU: &str = "EX07BT/BLC-2-061"; // 娑闥迦羅骸刺絡辻
+const BYAKUYA0: &str = "EX15BT/BLC-4-052"; // 0朽木白哉（相手に元々より低いキャラがいるとBP+1500）
+const HYOSUBE4: &str = "EX15BT/BLC-4-056"; // 4兵主部一兵衛
+const KIRINJI0: &str = "EX07BT/BLC-2-055"; // 0麒麟寺天示郎（零番隊）
+const SHIRAFUDE: &str = "EX15BT/BLC-4-057"; // “真打”『しら筆一文字』
+const ICHIGO4R: &str = "UA01DC/BLC-1-104"; // 4レイド黒崎一護
+const ICHIGO0: &str = "UA08BT/BLC-1-039"; // 0黒崎一護
+const NEL: &str = "UA08BT/BLC-1-043"; // 0ネル・トゥ（【インパクト無効】）
+
 /// テスト用の盤面。プレイヤー0の手番、3ターン目以降（APは3枚）。
 struct T {
     s: State,
@@ -548,4 +572,265 @@ fn npc_games_with_random_pool_decks() {
             assert!(n < 100_000, "seed {seed}: 手数が多すぎます");
         }
     }
+}
+
+// ---------- BLEACH 紫 ----------
+
+#[test]
+fn urahara1_rests_another_front_character_for_energy() {
+    let mut t = T::new();
+    let ura = t.add(URAHARA1, 0, Area::Energy);
+    let front = t.add(PFILLER, 0, Area::Front);
+    t.start(Phase::Main);
+    assert_eq!(t.s.energy(0, Color::Purple), 1, "印刷された発生エナジーは1（⊕は条件付きの印）");
+    t.go(Action::Activate { card: ura, ability: 0 });
+    t.pick(&[front]);
+    assert!(t.rested(front));
+    assert_eq!(t.s.energy(0, Color::Purple), 2);
+}
+
+#[test]
+fn urahara2_gives_more_energy_only_while_active() {
+    let mut t = T::new();
+    let ura = t.add(URAHARA2, 0, Area::Energy);
+    t.start(Phase::Main);
+    assert_eq!(t.s.energy(0, Color::Purple), 2);
+    t.s.cards[ura as usize].rested = true;
+    assert_eq!(t.s.energy(0, Color::Purple), 1);
+}
+
+#[test]
+fn akon_costs_less_against_yellow_or_green() {
+    let mut t = T::new();
+    let akon = t.add(AKON, 0, Area::Hand);
+    t.start(Phase::Main);
+    assert_eq!(t.s.req_now(akon), 3);
+    t.add(YFILLER, 1, Area::Energy);
+    assert_eq!(t.s.req_now(akon), 2, "相手の場に黄のカードがある");
+}
+
+#[test]
+fn soifon_kos_at_the_next_opponent_turn_and_moves_to_energy() {
+    let mut t = T::new();
+    let soifon = t.add(SOIFON, 0, Area::Front);
+    let target = t.add(FILLER, 1, Area::Front);
+    t.start(Phase::Main);
+    t.go(Action::Activate { card: soifon, ability: 0 });
+    t.pick(&[target]);
+    assert_eq!(t.s.players[0].ap_active, 2, "APを1支払う");
+    assert_eq!(t.area(target), Area::Front, "選んだターンにはまだ退場しない");
+    t.go(Action::EndMain);
+    t.go(Action::EndAttack);
+    t.go(Action::Continue);
+    assert_eq!(t.s.active, 1);
+    assert_eq!(t.area(target), Area::Trash, "相手のターン開始時に退場");
+    assert_eq!(t.area(soifon), Area::Energy, "砕蜂はエナジーLへ");
+    assert!(t.rested(soifon));
+}
+
+#[test]
+fn kirinji1_leaves_as_a_cost_and_fetches_from_trash() {
+    let mut t = T::new();
+    let k = t.add(KIRINJI1, 0, Area::Front);
+    let ichigo = t.add(ICHIGO4, 0, Area::Trash);
+    t.start(Phase::Main);
+    t.go(Action::Activate { card: k, ability: 0 });
+    assert_eq!(t.area(k), Area::Trash, "【このカードを退場させる】");
+    t.pick(&[ichigo]);
+    assert_eq!(t.area(ichigo), Area::Hand);
+}
+
+#[test]
+fn reioukyu_enters_active_and_looks_for_zero_squad() {
+    let mut t = T::new();
+    t.add_n(PFILLER, 0, Area::Energy, 2);
+    let field = t.add(REIOUKYU, 0, Area::Hand);
+    let top = t.add(SENJUMARU1, 0, Area::Deck);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: field, line: Line::Energy });
+    assert_eq!(t.area(field), Area::Energy);
+    assert!(!t.rested(field), "アクティブで登場");
+    t.go(Action::Activate { card: field, ability: 0 });
+    t.pick(&[top]);
+    assert_eq!(t.area(top), Area::Hand, "［特徴：零番隊］なので手札に加えられる");
+    // 零番隊でなければ、山札の上か場外に置く（Q566）。
+    let mut t = T::new();
+    let field = t.add(REIOUKYU, 0, Area::Energy);
+    let top = t.add(PFILLER, 0, Area::Deck);
+    t.start(Phase::Main);
+    t.go(Action::Activate { card: field, ability: 0 });
+    t.pick(&[top]);
+    assert_eq!(t.area(top), Area::Trash);
+}
+
+#[test]
+fn gikaikyoku_takes_one_trashes_one_and_bottoms_the_rest() {
+    let mut t = T::new();
+    t.add_n(PFILLER, 0, Area::Energy, 2);
+    let ev = t.add(GIKAIKYOKU, 0, Area::Hand);
+    let top: Vec<CardId> = (0..5).map(|_| t.add(PFILLER, 0, Area::Deck)).collect();
+    t.start(Phase::Main);
+    t.go(Action::UseEvent { card: ev });
+    t.pick(&[top[4]]);
+    t.pick(&[top[3]]);
+    assert_eq!(t.area(top[4]), Area::Hand);
+    assert_eq!(t.area(top[3]), Area::Trash);
+    let deck = &t.s.players[0].deck;
+    assert!(deck[..3].iter().all(|c| top[..3].contains(c)), "残り3枚は山札の下");
+}
+
+#[test]
+fn orihime2_blocks_twice() {
+    let mut t = T::new();
+    t.s.active = 1;
+    let ori = t.add(ORIHIME2, 0, Area::Front);
+    let a1 = t.add(FILLER, 1, Area::Front);
+    let a2 = t.add(FILLER, 1, Area::Front);
+    t.start(Phase::Attack);
+    t.go(Action::Attack { card: a1 });
+    t.go(Action::Block { card: ori });
+    assert!(!t.rested(ori), "初めてブロックした時アクティブにする");
+    while !matches!(t.s.decision, Decision::Attack { .. }) {
+        let a = t.s.legal_actions()[0].clone();
+        t.go(a);
+    }
+    t.go(Action::Attack { card: a2 });
+    t.go(Action::Block { card: ori });
+    assert!(t.rested(ori), "2回目はレストのまま");
+}
+
+#[test]
+fn hyosube3_declares_and_takes_a_matching_card() {
+    let mut t = T::new();
+    t.add_n(PFILLER, 0, Area::Energy, 3);
+    let h = t.add(HYOSUBE3, 0, Area::Hand);
+    let c4 = t.add(ICHIGO4, 0, Area::Deck);
+    let c0 = t.add(PFILLER, 0, Area::Deck);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: h, line: Line::Front });
+    t.go(Action::ChooseOption { index: 4 }); // 必要エナジー4を指定
+    t.pick(&[c4]);
+    assert_eq!(t.area(c4), Area::Hand);
+    assert_eq!(t.area(c0), Area::Trash, "残りは場外へ");
+}
+
+#[test]
+fn ichigo4_gets_damage_from_the_remove_area() {
+    let mut t = T::new();
+    let ichigo = t.add(ICHIGO4, 0, Area::Front);
+    t.start(Phase::Main);
+    let dmg = |t: &T| t.s.has_keyword(ichigo, ua_engine::card::Keyword::Damage);
+    assert!(!dmg(&t));
+    t.add(SENJUMARU1, 0, Area::Removed);
+    t.add(SENJUMARU1, 0, Area::Removed);
+    assert!(!dmg(&t), "同じカード名は1種類と数える");
+    t.add(KIRINJI1, 0, Area::Removed);
+    assert!(dmg(&t), "異なるカード名の零番隊が2種類");
+    assert!(!t.s.has_keyword(ichigo, ua_engine::card::Keyword::Impact));
+}
+
+#[test]
+fn senjumaru4r_raises_the_bp_range_per_removed_card() {
+    let mut t = T::new();
+    t.add_n(PFILLER, 0, Area::Energy, 4);
+    let base = t.add(SENJUMARU0, 0, Area::Front);
+    let raid = t.add(SENJUMARU4R, 0, Area::Hand);
+    let z1 = t.add(SENJUMARU1, 0, Area::Hand);
+    let z2 = t.add(KIRINJI1, 0, Area::Hand);
+    t.add(PFILLER, 0, Area::Hand);
+    let big = t.add(ICHIGO4, 1, Area::Front); // BP4000
+    t.start(Phase::Main);
+    t.go(Action::Raid { card: raid, onto: base });
+    if matches!(t.s.decision, Decision::YesNo { .. }) {
+        t.go(Action::No);
+    }
+    t.pick(&[z1, z2]);
+    assert_eq!(t.area(z1), Area::Removed);
+    t.pick(&[big]);
+    assert_eq!(t.area(big), Area::Trash, "2500 + 2枚×1000 = 4500以下");
+}
+
+#[test]
+fn shatatsu_draws_per_removed_card() {
+    let mut t = T::new();
+    t.add_n(PFILLER, 0, Area::Energy, 4);
+    let ev = t.add(SHATATSU, 0, Area::Hand);
+    let z = t.add_n(SENJUMARU1, 0, Area::Hand, 2);
+    let target = t.add(FILLER, 1, Area::Front);
+    t.start(Phase::Main);
+    t.go(Action::UseEvent { card: ev });
+    t.pick(&z);
+    t.pick(&[target]);
+    assert_eq!(t.area(target), Area::Trash);
+    assert_eq!(t.hand(0), 2, "置いた2枚の分だけ引く");
+}
+
+#[test]
+fn byakuya0_bp_up_when_an_opponent_is_weakened_even_in_a_mirror() {
+    let mut t = T::new();
+    let mine = t.add(BYAKUYA0, 0, Area::Front);
+    let theirs = t.add(BYAKUYA0, 1, Area::Front);
+    t.start(Phase::Main);
+    assert_eq!(t.s.bp(mine), 1500);
+    t.s.cards[theirs as usize].bp_mod = -500;
+    assert_eq!(t.s.bp(mine), 3000, "相手のフロントLに元々のBPより低いキャラがいる");
+}
+
+#[test]
+fn hyosube4_goes_to_remove_area_and_plays_from_hand_by_range() {
+    let mut t = T::new();
+    t.s.active = 1;
+    let h = t.add(HYOSUBE4, 0, Area::Front);
+    t.add(KIRINJI1, 0, Area::Removed);
+    let one = t.add(SENJUMARU1, 0, Area::Hand); // 必要エナジー1
+    let three = t.add(HYOSUBE3, 0, Area::Hand); // 必要エナジー3
+    let attacker = t.add(ICHIGO4, 1, Area::Front);
+    t.start(Phase::Attack);
+    t.go(Action::Attack { card: attacker });
+    t.go(Action::Block { card: h });
+    // 4000 対 4000 で両方退場。
+    assert_eq!(t.area(h), Area::Removed, "【退場時】このカードをリムーブエリアに置く");
+    // リムーブエリアの零番隊は麒麟寺と兵主部の2種類なので、必要エナジー2まで。
+    assert!(t.legal(&Action::Select { card: one }));
+    assert!(!t.legal(&Action::Select { card: three }));
+    t.pick(&[one]);
+    assert!(t.s.players[0].front.contains(&one) || t.s.players[0].energy.contains(&one) || matches!(t.s.decision, Decision::Choice { .. }));
+}
+
+#[test]
+fn shirafude_silences_until_the_users_next_turn() {
+    let mut t = T::new();
+    t.add_n(PFILLER, 0, Area::Energy, 4);
+    let ev = t.add(SHIRAFUDE, 0, Area::Hand);
+    let nel = t.add(NEL, 1, Area::Front);
+    t.start(Phase::Main);
+    assert!(t.s.has_keyword(nel, ua_engine::card::Keyword::ImpactNullify));
+    t.go(Action::UseEvent { card: ev });
+    t.pick(&[nel]);
+    assert!(!t.s.has_keyword(nel, ua_engine::card::Keyword::ImpactNullify), "元々の効果を失う");
+    assert_eq!(t.hand(0), 0, "兵主部がいないので引かない");
+    t.go(Action::EndMain);
+    t.go(Action::EndAttack);
+    t.go(Action::Continue);
+    assert_eq!(t.s.active, 1);
+    while !matches!(t.s.decision, Decision::Attack { .. }) {
+        let a = if t.legal(&Action::EndMain) { Action::EndMain } else { t.s.legal_actions()[0].clone() };
+        t.go(a);
+    }
+    assert!(!t.legal(&Action::Attack { card: nel }), "相手のターン中はアタックできない");
+}
+
+#[test]
+fn ichigo4r_removes_four_from_trash_for_impact() {
+    let mut t = T::new();
+    let (ichigo, _) = t.raided(ICHIGO4R, ICHIGO0, 0, Area::Front);
+    let trash = t.add_n(PFILLER, 0, Area::Trash, 3);
+    t.start(Phase::Main);
+    // 3枚では何も得られないので、エンジンでは発動できない（Q574 の「置ける分だけ置く」は省く）。
+    assert!(!t.legal(&Action::Activate { card: ichigo, ability: 0 }));
+    let more = t.add(PFILLER, 0, Area::Trash);
+    t.go(Action::Activate { card: ichigo, ability: 0 });
+    t.pick(&[trash[0], trash[1], trash[2], more]);
+    assert_eq!(t.hand(0), 1, "1枚引く");
+    assert!(t.s.has_keyword(ichigo, ua_engine::card::Keyword::Impact));
 }

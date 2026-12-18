@@ -30,7 +30,7 @@ impl State {
                     let opp_front = &self.players[1 - *player as usize].front;
                     for &c in p.front.iter().chain(&p.energy) {
                         let inst = &self.cards[c as usize];
-                        if inst.rested || inst.def.card_type != CardType::Character {
+                        if inst.rested || inst.def.card_type != CardType::Character || inst.silenced.is_some() {
                             continue;
                         }
                         // エナジーLからは、エナジーLからアタックできるキャラだけ（3ヨーコ）。
@@ -48,7 +48,7 @@ impl State {
             Decision::Block { player, attacker } => {
                 v.push(Action::NoBlock);
                 for &c in &self.players[*player as usize].front {
-                    if !self.cards[c as usize].rested && self.can_block(*attacker, c) {
+                    if !self.cards[c as usize].rested && self.cards[c as usize].silenced.is_none() && self.can_block(*attacker, c) {
                         v.push(Action::Block { card: c });
                     }
                 }
@@ -185,6 +185,9 @@ impl State {
                 if ab.raid_only && !self.is_raided(c) {
                     continue;
                 }
+                if self.cards[c as usize].silenced.is_some() && !in_trash {
+                    continue;
+                }
                 match ab.when.zone {
                     Some(Zone::Front) if self.cards[c as usize].area != Area::Front => continue,
                     Some(Zone::Energy) if self.cards[c as usize].area != Area::Energy => continue,
@@ -207,6 +210,7 @@ impl State {
                         p.hand.iter().filter(|&&h| self.matches(h, filter)).count() >= *count as usize
                     }
                     Cost::PayAp { amount } => p.ap_active >= *amount,
+                    Cost::KoSelf => self.on_field(c),
                 });
                 let by_char = def.card_type == CardType::Character;
                 if payable && self.targets_ready(player, c, by_char, &ab.steps) {
