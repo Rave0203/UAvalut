@@ -1294,3 +1294,216 @@ fn rem3b_returns_a_card_and_lowers_ap_of_non_raid_rem() {
     assert_eq!(t.s.ap_cost_for(next, false), 0, "【レイド】を持たない〈レム〉は消費AP-1");
     assert_eq!(t.s.ap_cost_for(raid, false), 1, "【レイド】を持つ〈レム〉は対象外");
 }
+
+// ---------- 物語シリーズ 紫・黄 ----------
+
+const KOYOMI1: &str = "UA42BT/MGS-1-038"; // 1阿良々木暦（退場時に3枚見る）
+const SHINOBU2: &str = "UA42BT/MGS-1-046"; // 2忍野忍（暦を手札に戻して退場時を発動）
+const HITAGI4: &str = "UA42BT/MGS-1-052"; // 4戦場ヶ原ひたぎ（ブロックされたら引く）
+const DONUT: &str = "UA42BT/MGS-1-062"; // ドーナツ屋さん
+const NANAHAN: &str = "UA42BT/MGS-1-065"; // 斜め77度の…（羽川1枚につき必要エナジー-1）
+const HANEKAWA0: &str = "UA42BT/MGS-1-054"; // 0羽川翼
+const SHINOBU0: &str = "UA42BT/MGS-1-041"; // 0忍野忍
+const KOYOMI4R: &str = "UA42ST/MGS-1-101"; // 4レイド阿良々木暦（ブロックしなければならない）
+const KOYOMI0: &str = "UA42BT/MGS-1-035"; // 0阿良々木暦
+const KISS3: &str = "UA42ST/MGS-1-105"; // 3キスショット（裏向き1枚につきBP-1000）
+const KISS4: &str = "EX18BT/MGS-2-017"; // 4キスショット（ブロックして勝つと退場）
+const SHINOBU3: &str = "EX18BT/MGS-2-015"; // 3忍野忍（以下から選ぶ）
+const KAREN1: &str = "EX18BT/MGS-2-006"; // 1阿良々木火憐（味方が負けたアタック終了時）
+const KAREN2: &str = "EX18BT/MGS-2-008"; // 2阿良々木火憐（他のキャラが負けているとBP+1000）
+const TSUKIHI0: &str = "UA42BT/MGS-1-022"; // 0阿良々木月火（ファイヤーシスターズ）
+const KAREN4R: &str = "UA42BT/MGS-1-021"; // 4レイド阿良々木火憐（エナジーLから入れ替え）
+const KAREN0: &str = "UA42BT/MGS-1-018"; // 0阿良々木火憐
+
+#[test]
+fn hitagi4_draws_when_blocked() {
+    let mut t = T::new();
+    let hitagi = t.add(HITAGI4, 0, Area::Front);
+    let blocker = t.add(FILLER, 1, Area::Front);
+    t.start(Phase::Attack);
+    let before = t.hand(0);
+    t.go(Action::Attack { card: hitagi });
+    t.go(Action::Block { card: blocker });
+    assert_eq!(t.hand(0), before + 1, "ブロックされたので1枚引く");
+}
+
+#[test]
+fn koyomi4r_must_be_blocked_when_possible() {
+    let mut t = T::new();
+    let base = t.add(KOYOMI0, 0, Area::Front);
+    t.add_n(PFILLER, 0, Area::Energy, 4);
+    let koyomi = t.add(KOYOMI4R, 0, Area::Hand);
+    t.add(FILLER, 1, Area::Front);
+    t.start(Phase::Main);
+    t.go(Action::Raid { card: koyomi, onto: base });
+    while !matches!(t.s.decision, Decision::Main { .. }) {
+        t.go(Action::DoneSelecting);
+    }
+    assert_eq!(t.s.bp(koyomi), 5000, "このターン BP+1000");
+    t.go(Action::EndMain);
+    t.go(Action::Attack { card: koyomi });
+    assert!(!t.legal(&Action::NoBlock), "ブロックできるならブロックしなければならない");
+}
+
+#[test]
+fn shinobu2_returns_koyomi_and_fires_its_leave_effect() {
+    let mut t = T::new();
+    let shinobu = t.add(SHINOBU2, 0, Area::Front);
+    let koyomi = t.add(KOYOMI1, 0, Area::Energy);
+    let top = t.add(KOYOMI0, 0, Area::Deck);
+    t.s.players[0].deck.retain(|&x| x != top);
+    t.s.players[0].deck.push(top);
+    t.start(Phase::Main);
+    t.go(Action::Activate { card: shinobu, ability: 0 });
+    t.pick(&[koyomi]);
+    assert_eq!(t.area(koyomi), Area::Hand);
+    assert!(matches!(t.s.decision, Decision::Select { .. }), "1暦の【退場時】で山札の上から3枚見る");
+    t.pick(&[top]);
+    assert_eq!(t.area(top), Area::Hand);
+    while !matches!(t.s.decision, Decision::Main { .. }) {
+        t.go(Action::DoneSelecting);
+    }
+    assert_eq!(t.s.bp(shinobu), 4000, "このターン BP+1000");
+}
+
+#[test]
+fn kiss3_loses_bp_per_face_down_and_trashes_one_when_koyomi_wins() {
+    let mut t = T::new();
+    t.add_n(PFILLER, 0, Area::Energy, 3);
+    let kiss = t.add(KISS3, 0, Area::Hand);
+    let koyomi = t.add(HITAGI4, 0, Area::Front);
+    let _ = koyomi;
+    let koyomi = t.add(KOYOMI4R, 0, Area::Front);
+    let weak = t.add(FILLER, 1, Area::Front);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: kiss, line: Line::Front });
+    assert_eq!(t.s.cards[kiss as usize].under.len(), 3, "山札の上から3枚を裏向きで下に置く");
+    assert_eq!(t.s.bp(kiss), 2000, "裏向き3枚で BP-3000");
+    t.go(Action::EndMain);
+    t.go(Action::Attack { card: koyomi });
+    t.go(Action::Block { card: weak });
+    assert!(matches!(t.s.decision, Decision::YesNo { player: 0, .. }), "裏向きのカードを場外に置くか選ぶ");
+    t.go(Action::Yes);
+    assert_eq!(t.s.bp(kiss), 3000);
+}
+
+#[test]
+fn kiss4_leaves_after_winning_a_block_and_fetches_shinobu() {
+    let mut t = T::new();
+    t.s.active = 1;
+    let kiss = t.add(KISS4, 0, Area::Front);
+    let shinobu = t.add(SHINOBU0, 0, Area::Trash);
+    let attacker = t.add(FILLER, 1, Area::Front);
+    t.start(Phase::Attack);
+    t.go(Action::Attack { card: attacker });
+    t.go(Action::Block { card: kiss });
+    assert_eq!(t.area(kiss), Area::Trash, "ブロックして勝ったので退場");
+    t.pick(&[shinobu]);
+    assert_eq!(t.area(shinobu), Area::Hand);
+}
+
+#[test]
+fn donut_discards_only_when_not_shinobu() {
+    for (top, discards) in [(SHINOBU0, false), (KOYOMI0, true)] {
+        let mut t = T::new();
+        t.add(PFILLER, 0, Area::Energy);
+        let donut = t.add(DONUT, 0, Area::Hand);
+        let c = t.add(top, 0, Area::Deck);
+        t.s.players[0].deck.retain(|&x| x != c);
+        t.s.players[0].deck.push(c);
+        t.start(Phase::Main);
+        t.go(Action::Play { card: donut, line: Line::Energy });
+        t.pick(&[c]);
+        while matches!(t.s.decision, Decision::Select { .. }) && t.area(c) != Area::Hand {
+            t.go(Action::DoneSelecting);
+        }
+        assert_eq!(t.area(c), Area::Hand);
+        let asks = matches!(t.s.decision, Decision::Select { .. });
+        assert_eq!(asks, discards, "{top}: 〈忍野 忍〉以外なら1枚場外に置く");
+    }
+}
+
+#[test]
+fn nanahan_costs_less_per_hanekawa_in_front() {
+    let mut t = T::new();
+    let ev = t.add(NANAHAN, 0, Area::Hand);
+    assert_eq!(t.s.req_now(ev), 7);
+    t.add_n(HANEKAWA0, 0, Area::Front, 2);
+    t.add(HANEKAWA0, 0, Area::Energy);
+    assert_eq!(t.s.req_now(ev), 5, "フロントLの羽川2枚で -2（エナジーLは数えない）");
+}
+
+#[test]
+fn shinobu3_chooses_two_after_discarding() {
+    let mut t = T::new();
+    t.add_n(PFILLER, 0, Area::Energy, 3);
+    let shinobu = t.add(SHINOBU3, 0, Area::Hand);
+    let koyomi = t.add(KOYOMI0, 0, Area::Front);
+    let d = t.add(PFILLER, 0, Area::Hand);
+    let foe = t.add(OGURI4R, 1, Area::Front);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: shinobu, line: Line::Energy });
+    t.go(Action::Activate { card: shinobu, ability: 0 });
+    t.pick(&[d]);
+    assert!(matches!(t.s.decision, Decision::Choice { .. }), "2つまで選ぶ");
+    // 選び方は 1つ（3通り）→ 2つ（上から順の3通り）の順。5 は「2番目と3番目」。
+    t.go(Action::ChooseOption { index: 5 });
+    while !matches!(t.s.decision, Decision::Main { .. }) {
+        let cands = t.s.legal_actions();
+        if cands.contains(&Action::Select { card: koyomi }) {
+            t.pick(&[koyomi]);
+        } else if cands.contains(&Action::Select { card: foe }) {
+            t.pick(&[foe]);
+        } else {
+            t.go(Action::DoneSelecting);
+        }
+    }
+    assert_eq!(t.s.bp(foe), 3000, "BP-1000");
+    let _ = koyomi;
+}
+
+#[test]
+fn karen1_rests_to_pump_a_sister_after_an_attack_is_lost() {
+    let mut t = T::new();
+    let karen = t.add(KAREN1, 0, Area::Energy);
+    let sister = t.add(TSUKIHI0, 0, Area::Front);
+    let big = t.add(OGURI4R, 1, Area::Front);
+    t.start(Phase::Attack);
+    t.go(Action::Attack { card: sister });
+    t.go(Action::Block { card: big });
+    assert_eq!(t.area(sister), Area::Front, "アタックして負けても退場しない");
+    assert!(matches!(t.s.decision, Decision::YesNo { player: 0, .. }), "火憐をレストにするか選ぶ");
+    t.go(Action::Yes);
+    assert!(t.rested(karen));
+}
+
+#[test]
+fn karen2_gets_bp_when_another_lost_this_turn() {
+    let mut t = T::new();
+    let loser = t.add(TSUKIHI0, 0, Area::Front);
+    let karen = t.add(KAREN2, 0, Area::Front);
+    let big = t.add(OGURI4R, 1, Area::Front);
+    t.start(Phase::Attack);
+    t.go(Action::Attack { card: loser });
+    t.go(Action::Block { card: big });
+    t.go(Action::Attack { card: karen });
+    t.go(Action::DoneSelecting); // 他のファイヤーシスターズは選ばない
+    assert_eq!(t.s.bp(karen), 4000, "他のキャラが負けているので BP+1000");
+}
+
+#[test]
+fn karen4r_swaps_from_energy_after_a_lost_attack() {
+    let mut t = T::new();
+    let (karen, _) = t.raided(KAREN4R, KAREN0, 0, Area::Energy);
+    let sister = t.add(TSUKIHI0, 0, Area::Front);
+    let other = t.add(TSUKIHI0, 0, Area::Front);
+    let big = t.add(OGURI4R, 1, Area::Front);
+    t.start(Phase::Attack);
+    t.go(Action::Attack { card: sister });
+    t.go(Action::Block { card: big });
+    assert!(matches!(t.s.decision, Decision::YesNo { player: 0, .. }), "入れ替えるか選ぶ");
+    t.go(Action::Yes);
+    t.pick(&[other]);
+    assert_eq!(t.area(karen), Area::Front);
+    assert_eq!(t.area(other), Area::Energy);
+}

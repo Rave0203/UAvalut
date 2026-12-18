@@ -57,11 +57,16 @@ impl State {
                 v.push(Action::EndAttack);
             }
             Decision::Block { player, attacker } => {
-                v.push(Action::NoBlock);
                 for &c in &self.players[*player as usize].front {
                     if !self.cards[c as usize].rested && self.cards[c as usize].silenced.is_none() && self.can_block(*attacker, c) {
                         v.push(Action::Block { card: c });
                     }
+                }
+                // 「可能ならブロックしなければならない」（Q1640）。
+                let mut must = false;
+                self.for_each_static(*attacker, |s| must |= matches!(s, Static::MustBeBlocked));
+                if !must || v.is_empty() {
+                    v.insert(0, Action::NoBlock);
                 }
             }
             Decision::PickLife { defender, .. } => {

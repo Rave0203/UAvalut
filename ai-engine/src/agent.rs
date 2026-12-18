@@ -719,7 +719,8 @@ impl RuleAgent {
                     return Some(Action::Block { card: b });
                 }
                 // ライフが少ないときは、一番BPの低いキャラで受ける。
-                if pl.life.len() <= 2 {
+                // 「可能ならブロックしなければならない」ときも（Q1640）。
+                if pl.life.len() <= 2 || !legal.contains(&Action::NoBlock) {
                     if let Some(&b) = blockers.iter().min_by_key(|&&b| s.bp(b)) {
                         return Some(Action::Block { card: b });
                     }
@@ -1030,8 +1031,12 @@ impl RuleAgent {
         // 点数が同じなら（どちらでも負けると読めたときなど）、BPの低いキャラで受けるほうを選ぶ。
         let mut order: Vec<Action> = blockers.iter().map(|&card| Action::Block { card }).collect();
         order.sort_by_key(|a| if let Action::Block { card } = a { s.bp(*card) } else { 0 });
-        order.push(Action::NoBlock);
-        let mut best = (f32::MIN, Action::NoBlock);
+        let can_skip = legal.contains(&Action::NoBlock);
+        let fallback = if can_skip { Action::NoBlock } else { order.first().cloned().unwrap_or(Action::NoBlock) };
+        if can_skip {
+            order.push(Action::NoBlock);
+        }
+        let mut best = (f32::MIN, fallback);
         for a in order {
             let mut sum = 0.0;
             for k in 0..SAMPLES {

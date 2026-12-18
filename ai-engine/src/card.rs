@@ -155,6 +155,8 @@ pub struct When {
     pub zone: Option<Zone>,
     /// ON_DISCARDED_FROM_HAND で、自分のこの色のカードの効果で場外に置かれたときだけ（016 ハルウララ）。
     pub by_color: Option<Color>,
+    /// ON_ALLY_BATTLE_WIN で、アタックしたキャラの絞り込み。
+    pub ally: Option<Filter>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -181,6 +183,14 @@ pub enum Event {
     OnDiscardedFromHand,
     /// このキャラのアタックがブロックされなかった時（相手がブロックしないと決めたあと。Q2285）。
     OnUnblocked,
+    /// このキャラのアタックがブロックされた時（Q1627）。
+    OnBlocked,
+    /// このキャラがブロックしてバトルに勝利した時（2-017）。
+    OnBlockWin,
+    /// 自分の場の他のキャラ（`ally` に合うもの）がアタックしてバトルに勝利した時（1-105）。
+    OnAllyBattleWin,
+    /// 自分のキャラがアタックしてバトルに敗北したアタック終了時（Q1625・Q2469）。
+    OnAllyAttackEndLost,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -313,8 +323,10 @@ pub enum Condition {
         #[serde(default)]
         distinct: bool,
     },
-    /// 自分の場（フロントLとエナジーL）のキャラが全て `filter` に合う（「自分の場にあるキャラが全て〈レム〉」）。
-    OwnCharsAll { filter: Filter },
+    /// 自分の場（`line` を省くとフロントLとエナジーL）のキャラが全て `filter` に合う（「自分の場にあるキャラが全て〈レム〉」）。
+    OwnCharsAll { filter: Filter, line: Option<Line> },
+    /// このターン中に、このカード以外の自分のキャラがバトルに敗北している（2-008）。
+    OtherLostBattleThisTurn,
     /// このターン中に、このキャラが自分の効果でアクティブからレストになったことがある（2エミリア）。
     SelfRestedByOwnEffect,
     /// このターン中に、自分が山札からキャラを登場させるかレイドさせている（3ベアトリス）。
@@ -498,6 +510,11 @@ pub enum Step {
     },
     /// 場外にあるこのカードを、リムーブエリアに置く（4-056）。
     ThisToRemoved,
+    /// 前の処理（fromStep）で手札に戻したキャラの【退場時】を発動する（1-046。Q1644）。
+    #[serde(rename_all = "camelCase")]
+    FireKoOf { from_step: String },
+    /// 山札の上から count 枚を裏向きでこのキャラの下に置く（1-105）。
+    DeckTopUnderFaceDown { count: u8 },
     /// 前の処理で選んだ相手のキャラを、次の相手のターン開始時に退場させ、このキャラをレストにしエナジーLに移動させる（砕蜂）。
     #[serde(rename_all = "camelCase")]
     DelayedKoRetreat { from_step: String },
@@ -594,6 +611,8 @@ pub enum Dest {
     Top,
     /// フロントLにアクティブで登場。
     FrontActive,
+    /// フロントLにレストで登場。
+    FrontRest,
     /// エナジーLにレストで登場。
     EnergyRest,
     /// 自分の場（ラインを選ぶ）にレストで登場。
@@ -767,6 +786,8 @@ pub struct Filter {
     /// このトリガーを持たない（「【スペシャルトリガー】と【ファイナルトリガー】をどちらも持たず」）。
     #[serde(default)]
     pub no_trigger: Vec<TriggerKind>,
+    /// この名前ではない（「〈忍野 忍〉以外」）。
+    pub not_name: Option<String>,
 }
 
 /// ACT_ON で対象に行う動作。
@@ -809,6 +830,8 @@ pub enum Act {
     SilenceUntilNextTurn,
     /// このキャラのレイド元のカードを1枚場外に置く（5レイドレム）。
     UnderToTrash,
+    /// このキャラの下の裏向きのカードを1枚場外に置く（1-105）。
+    FaceDownToTrash,
     Grant {
         #[serde(rename = "static")]
         effect: Static,
@@ -844,8 +867,9 @@ pub enum Static {
         #[serde(default)]
         raid_only: bool,
     },
-    /// 手札にあるこのカードの必要エナジーを減らす。
-    ReqDown { amount: u8 },
+    /// 手札にあるこのカードの必要エナジーを減らす。`perFrontName` なら自分のフロントLのその名前1枚につき amount（1-065）。
+    #[serde(rename_all = "camelCase")]
+    ReqDown { amount: u8, per_front_name: Option<String> },
     /// このターンに自分のキャラがレイドした回数×amount、BPが上がる。
     BpPerRaid { amount: i32 },
     /// BP500以上のこのキャラが場を離れる場合、代わりに下の裏向きのカードを1枚場外に置いてもよい。
@@ -868,6 +892,10 @@ pub enum Static {
     LeaveToHandByOpp,
     /// 【狙い撃ち】で、BP が amount 以上のキャラを指定できない（5レイドレム）。
     SnipeBpBelow { amount: i32 },
+    /// 相手はこのキャラのアタックを可能ならブロックしなければならない（4レイド阿良々木暦。Q1640）。
+    MustBeBlocked,
+    /// このキャラの下の裏向きのカード1枚につき BP を amount 変える（1-105）。
+    BpPerFaceDown { amount: i32 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

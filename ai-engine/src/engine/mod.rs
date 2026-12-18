@@ -151,6 +151,10 @@ pub struct Player {
     pub raided_names: Vec<&'static str>,
     /// このターン中に、山札からキャラを登場させるかレイドさせた（3ベアトリス）。
     pub played_from_deck: bool,
+    /// このターン中にバトルに敗北した自分のキャラ（2-008）。
+    pub lost_battle: Vec<CardId>,
+    /// いまのアタックで、アタックしたキャラがバトルに敗北した（Q1625）。
+    pub attack_lost: bool,
 }
 
 /// 【レイド】トリガーの使い方。

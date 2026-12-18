@@ -170,6 +170,17 @@ impl State {
                     let raided = self.is_raided(attacker);
                     self.fire(attacker, Event::OnAttackEnd, None, None, raided);
                 }
+                let owner = self.cards[attacker as usize].owner as usize;
+                if std::mem::take(&mut self.players[owner].attack_lost) {
+                    let p = &self.players[owner];
+                    let ids: Vec<CardId> = p.front.iter().chain(&p.energy).copied().collect();
+                    for id in ids {
+                        if self.cards[id as usize].def.abilities.iter().any(|a| a.when.event == Event::OnAllyAttackEndLost) {
+                            let raided = self.is_raided(id);
+                            self.fire(id, Event::OnAllyAttackEndLost, None, None, raided);
+                        }
+                    }
+                }
             }
             Task::MainEnd => {
                 let p = self.active;
@@ -300,6 +311,9 @@ impl State {
             if w.picked.is_some_and(|p| r.map_or(0, |r| r.picked.len() as u8) < p) {
                 return false;
             }
+            if w.picked_max.is_some_and(|m| r.map_or(0, |r| r.picked.len() as u8) > m) {
+                return false;
+            }
             if w.done.is_some_and(|d| r.is_some_and(|r| r.done) != d) {
                 return false;
             }
@@ -412,7 +426,7 @@ impl State {
                 }
                 let mut cands: Vec<CardId> =
                     self.players[ctrl as usize].looking.iter().copied().filter(|&c| self.matches(c, &pick.filter)).collect();
-                if matches!(pick.to, Dest::EnergyRest | Dest::FieldRest | Dest::FieldActive | Dest::FrontActive) {
+                if matches!(pick.to, Dest::EnergyRest | Dest::FieldRest | Dest::FieldActive | Dest::FrontActive | Dest::FrontRest) {
                     cands.retain(|&c| self.cards[c as usize].def.card_type != CardType::Event && !self.excluded(ctrl, self.cards[c as usize].def));
                 }
                 let max = pick.max.min(cands.len() as u8);
@@ -716,6 +730,23 @@ impl State {
                     self.decision = Decision::Select { player, cands, chosen: Vec::new(), min: 0, max: 1, purpose };
                 }
             }
+            Step::FireKoOf { from_step } => {
+                let cards = self.result(ctx, from_step).map_or(Vec::new(), |r| r.picked.clone());
+                for c in cards {
+                    // レイド状態でなかったなら、【レイド】の枠の中の【退場時】は働かない（Q1644）。
+                    let raided = self.cards[c as usize].left_raid_base.is_some();
+                    self.fire(c, Event::OnKo, None, None, raided);
+                }
+            }
+            Step::DeckTopUnderFaceDown { count } => {
+                if !self.on_field(src) {
+                    return;
+                }
+                for _ in 0..*count {
+                    let Some(&top) = self.players[ctrl as usize].deck.last() else { break };
+                    self.put_under(src, top, true);
+                }
+            }
             Step::ThisToRemoved => {
                 if self.cards[src as usize].area == Area::Trash {
                     self.put(src, Area::Removed);
@@ -922,6 +953,7 @@ impl State {
             self.put(c, Area::Stack);
             match to {
                 Dest::FrontActive => self.tasks.push(Task::Place { card: c, line: Line::Front, rested: false, by_effect: true }),
+                Dest::FrontRest => self.tasks.push(Task::Place { card: c, line: Line::Front, rested: true, by_effect: true }),
                 Dest::EnergyRest => self.tasks.push(Task::Place { card: c, line: Line::Energy, rested: true, by_effect: true }),
                 Dest::FieldActiveOrRaid => {
                     if self.cards[c as usize].def.card_type == CardType::Field {
@@ -1008,6 +1040,7 @@ impl State {
                             self.remove_to_area(t);
                         }
                     }
+                    Act::FaceDownToTrash => self.trash_one_face_down(t),
                     Act::UnderToTrash => {
                         let pos = self.cards[t as usize].under.iter().position(|&u| !self.cards[u as usize].face_down);
                         if let Some(pos) = pos {
@@ -1253,11 +1286,31 @@ impl State {
                 self.tasks.push(Task::Damage { defender, n });
             }
             Some(b) => {
-                if !self.on_field(b) || self.bp(attacker) < self.bp(b) {
+                if !self.on_field(b) {
+                    return;
+                }
+                if self.bp(attacker) < self.bp(b) {
+                    let owner = self.cards[attacker as usize].owner as usize;
+                    self.players[owner].lost_battle.push(attacker);
+                    self.players[owner].attack_lost = true;
+                    let raided = self.is_raided(b);
+                    self.fire(b, Event::OnBlockWin, None, None, raided);
                     return;
                 }
                 let raided = self.is_raided(attacker);
                 self.fire(attacker, Event::OnBattleWin, None, None, raided);
+                let owner = self.cards[attacker as usize].owner as usize;
+                let p = &self.players[owner];
+                let allies: Vec<CardId> = p.front.iter().chain(&p.energy).copied().filter(|&c| c != attacker).collect();
+                for c in allies {
+                    let hit = self.cards[c as usize].def.abilities.iter().any(|a| {
+                        a.when.event == Event::OnAllyBattleWin && a.when.ally.as_ref().is_none_or(|f| self.matches(attacker, f))
+                    });
+                    if hit {
+                        let raided = self.is_raided(c);
+                        self.fire(c, Event::OnAllyBattleWin, None, None, raided);
+                    }
+                }
                 let mut n = 0;
                 self.for_each_static(attacker, |s| {
                     if let Static::OnBattleWinDraw { count } = s {
@@ -1373,6 +1426,7 @@ impl State {
             p.main_end_discards.clear();
             p.raided_names.clear();
             p.played_from_deck = false;
+            p.lost_battle.clear();
         }
         self.once_by_name.clear();
         self.once_per_card.clear();
@@ -1456,6 +1510,8 @@ impl State {
                 self.tasks.push(Task::Battle { attacker, blocker: Some(*card) });
                 let raided = self.is_raided(*card);
                 self.fire(*card, Event::OnBlock, None, None, raided);
+                let raided = self.is_raided(attacker);
+                self.fire(attacker, Event::OnBlocked, None, None, raided);
             }
             (Decision::Block { attacker, .. }, Action::NoBlock) => {
                 self.tasks.push(Task::Battle { attacker, blocker: None });

@@ -806,6 +806,7 @@
     },
     {
       "no": "UA42BT/MGS-1-064", "name": "何でもは知らないわよ、知ってることだけ", "type": "EVENT", "color": "PURPLE", "req": 3, "ap": 1,
+      "reprints": ["UA42ST/MGS-1-064"],
       "abilities": [
         {"id": "event", "when": {"event": "EVENT_USE"}, "steps": [{"op": "ACTIVATE_AP", "min": 0, "max": 2}]}
       ],
@@ -821,6 +822,7 @@
     },
     {
       "no": "UA42BT/MGS-1-055", "name": "羽川 翼", "type": "CHARACTER", "color": "PURPLE", "req": 1, "ap": 1, "bp": 2000, "gen": 1,
+      "reprints": ["UA42ST/MGS-1-055"],
       "abilities": [
         {"id": "on_play", "when": {"event": "ON_PLAY"}, "steps": [{"op": "LOOK_TOP", "count": 1, "pick": {"min": 0, "max": 1, "filter": {}, "to": "TOP"}}]}
       ],
@@ -842,6 +844,7 @@
     },
     {
       "no": "UA42BT/MGS-1-054", "name": "羽川 翼", "type": "CHARACTER", "color": "PURPLE", "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "reprints": ["UA42ST/MGS-1-054"],
       "abilities": [
         {"id": "on_play", "when": {"event": "ON_PLAY"}, "steps": [{"op": "LOOK_TOP", "count": 1, "pick": {"min": 0, "max": 1, "filter": {}, "to": "TOP"}}]}
       ],
@@ -849,6 +852,7 @@
     },
     {
       "no": "UA42BT/MGS-1-056", "name": "羽川 翼", "type": "CHARACTER", "color": "PURPLE", "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "reprints": ["UA42ST/MGS-1-056"],
       "abilities": [
         {"id": "impact_nullify", "when": {"event": "CONTINUOUS"}, "statics": [{"kind": "KEYWORD", "keyword": "IMPACT_NULLIFY"}]}
       ],

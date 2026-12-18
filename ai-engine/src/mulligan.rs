@@ -29,7 +29,7 @@ fn kind(s: &State, c: CardId) -> Kind {
         .abilities
         .iter()
         .flat_map(|a| a.statics.iter())
-        .map(|st| if let crate::card::Static::ReqDown { amount } = st { *amount } else { 0 })
+        .map(|st| if let crate::card::Static::ReqDown { amount, per_front_name: None } = st { *amount } else { 0 })
         .sum();
     let req = d.req.saturating_sub(down);
     if d.raid.is_some() {

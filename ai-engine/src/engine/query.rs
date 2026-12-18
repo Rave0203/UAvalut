@@ -323,6 +323,9 @@ impl State {
         self.for_each_static(id, |s| match s {
             Static::Bp { amount } => bp += amount,
             Static::BpPerRaid { amount } => bp += amount * raids,
+            Static::BpPerFaceDown { amount } => {
+                bp += amount * c.under.iter().filter(|&&u| self.cards[u as usize].face_down).count() as i32
+            }
             _ => {}
         });
         bp
@@ -394,8 +397,14 @@ impl State {
         let c = &self.cards[id as usize];
         let mut down = 0u8;
         self.for_each_static(id, |s| {
-            if let Static::ReqDown { amount } = s {
-                down = down.saturating_add(*amount);
+            if let Static::ReqDown { amount, per_front_name } = s {
+                let k = match per_front_name {
+                    Some(n) => {
+                        self.players[c.owner as usize].front.iter().filter(|&&f| Self::has_name(self.cards[f as usize].def, n)).count() as u8
+                    }
+                    None => 1,
+                };
+                down = down.saturating_add(amount.saturating_mul(k));
             }
         });
         for e in &self.players[c.owner as usize].effects {
@@ -576,12 +585,14 @@ impl State {
             Condition::SelfPlayedThisTurn => self.on_field(source) && self.cards[source as usize].played_turn == self.turn,
             Condition::FirstAttackThisTurn => p.attacked.len() == 1,
             Condition::DeckAtMost { count } => p.deck.len() <= *count as usize,
-            Condition::OwnCharsAll { filter } => p
+            Condition::OwnCharsAll { filter, line } => p
                 .front
                 .iter()
-                .chain(&p.energy)
+                .filter(|_| *line != Some(Line::Energy))
+                .chain(p.energy.iter().filter(|_| *line != Some(Line::Front)))
                 .filter(|&&id| self.cards[id as usize].def.card_type == CardType::Character)
                 .all(|&id| self.matches(id, filter)),
+            Condition::OtherLostBattleThisTurn => p.lost_battle.iter().any(|&c| c != source),
             Condition::SelfRestedByOwnEffect => self.on_field(source) && self.cards[source as usize].rested_by_own,
             Condition::PlayedFromDeckThisTurn => p.played_from_deck,
             Condition::OppWeakenedAtLeast { count } => {
@@ -655,6 +666,7 @@ impl State {
             })
             || (!f.any.is_empty() && !f.any.iter().any(|sub| self.matches(id, sub)))
             || f.no_trigger.contains(&def.trigger.kind)
+            || f.not_name.as_ref().is_some_and(|n| Self::has_name(def, n))
         {
             return false;
         }
