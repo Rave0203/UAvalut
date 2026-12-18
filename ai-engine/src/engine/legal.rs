@@ -44,7 +44,13 @@ impl State {
                         }
                         v.push(Action::Attack { card: c });
                         if self.has_keyword(c, Keyword::Snipe) {
-                            v.extend(opp_front.iter().map(|&target| Action::Snipe { card: c, target }));
+                            let mut below = i32::MAX;
+                            self.for_each_static(c, |s| {
+                                if let Static::SnipeBpBelow { amount } = s {
+                                    below = below.min(*amount);
+                                }
+                            });
+                            v.extend(opp_front.iter().filter(|&&t| self.bp(t) < below).map(|&target| Action::Snipe { card: c, target }));
                         }
                     }
                 }

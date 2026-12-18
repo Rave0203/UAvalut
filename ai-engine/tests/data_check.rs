@@ -84,6 +84,28 @@ fn gen_fix(no: &str) -> Option<u32> {
         ("UA40BT/REZ-1-078", 1),
         ("UA40BT/REZ-1-071", 1),
         ("UA40BT/REZ-1-094", 2),
+        // カードプール（effects-spec-pools.md の R）。画像の数に、条件付きの増加分（⊕）を足した数。
+        ("UA40BT/REZ-1-067", 1),
+        ("UA40BT/REZ-1-068", 1),
+        ("UA40BT/REZ-1-070", 2),
+        ("UA40BT/REZ-1-072", 1),
+        ("UA40BT/REZ-1-074", 1),
+        ("UA40BT/REZ-1-075", 1),
+        ("UA40BT/REZ-1-079", 2),
+        ("UA40BT/REZ-1-080", 2),
+        ("UA40BT/REZ-1-081", 1),
+        ("UA40BT/REZ-1-082", 2),
+        ("UA40BT/REZ-1-083", 1),
+        ("UA40BT/REZ-1-084", 1),
+        ("UA40BT/REZ-1-085", 1),
+        ("UA40BT/REZ-1-086", 2),
+        ("UA40BT/REZ-1-087", 1),
+        ("UA40BT/REZ-1-088", 2),
+        ("UA40BT/REZ-1-089", 2),
+        ("UA40BT/REZ-1-090", 1),
+        ("UA40BT/REZ-1-091", 1),
+        ("UA40BT/REZ-1-092", 1),
+        ("UA40BT/REZ-1-093", 1),
     ];
     FIXES.iter().find(|f| f.0 == no).map(|f| f.1)
 }

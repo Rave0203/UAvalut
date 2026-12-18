@@ -1025,3 +1025,272 @@ fn nia3_chooses_two_when_deck_is_small() {
     assert!(t.s.players[0].front.contains(&s_hand));
     assert!(!t.rested(s_hand), "アクティブで登場");
 }
+
+// ---------- リゼロ 黄・紫 ----------
+
+const RAM0V: &str = "UA40BT/REZ-1-007"; // 0ラム（効果なし、黄1）
+const RAM4R: &str = "UA40BT/REZ-1-011"; // 4レイドラム
+const REM0: &str = "UA40BT/REZ-1-012"; // 0レム（効果なし、黄1）
+const REM3R: &str = "UA40BT/REZ-1-015"; // 3レイドレム
+const REM5R: &str = "UA40BT/REZ-1-020"; // 5レイドレム
+const REM4V: &str = "UA40BT/REZ-1-017"; // 4レム（BP4000）
+const ONI: &str = "UA40BT/REZ-1-031"; // 鬼の力
+const ONISIS: &str = "UA40BT/REZ-1-030"; // 鬼の姉妹
+const KISHOU: &str = "UA40ST/REZ-1-109"; // 徽章
+const REM4A: &str = "UA40ST/REZ-1-104"; // 4レム（アクティブで登場）
+const EMI3Y: &str = "EX17BT/REZ-2-011"; // 3エミリア（黄）
+const REM3B: &str = "EX17BT/REZ-2-010"; // 3レム（手札に戻す）
+const REM3N: &str = "UA40BT/REZ-1-018"; // 3レム（【レイド】なし）
+const SHUEN: &str = "UA40BT/REZ-1-032"; // 終焉の獣
+const PACK1: &str = "UA40BT/REZ-1-001"; // 1パック
+const SUBARU0: &str = "UA40BT/REZ-1-068"; // 0ナツキ・スバル
+const BEA1: &str = "UA40BT/REZ-1-074"; // 1ベアトリス
+const SUBARU3: &str = "UA40BT/REZ-1-070"; // 3ナツキ・スバル
+const BEA3: &str = "UA40ST/REZ-1-112"; // 3ベアトリス
+const EMI2P: &str = "UA40BT/REZ-1-085"; // 2エミリア（紫、次のエミリアの必要エナジー-1）
+const SHIREN: &str = "UA40BT/REZ-1-098"; // ”聖域”の”試練”
+const EMI1P: &str = "UA40BT/REZ-1-084"; // 1エミリア（紫、効果なし）
+const EMI0P: &str = "UA40BT/REZ-1-081"; // 0エミリア（紫、効果なし）
+const FORTUNA: &str = "EX17BT/REZ-2-023"; // 4フォルトナ
+const RYUZU: &str = "EX17BT/REZ-2-026"; // 0リューズ
+const EKIDNA0: &str = "UA40BT/REZ-1-091"; // 0エキドナ
+const MASHOU: &str = "EX17BT/REZ-2-031"; // 魔晶石
+const FUTARI: &str = "UA40BT/REZ-1-099"; // ――二人とも、大好き（ファイナル）
+
+/// 選択肢の場面で先頭を選び続けて、ほかの場面になるまで進める。
+fn first_options(t: &mut T) {
+    while matches!(t.s.decision, Decision::Choice { .. }) {
+        t.go(Action::ChooseOption { index: 0 });
+    }
+}
+
+#[test]
+fn ram4r_can_be_ko_instead_of_rem_on_opponent_turn() {
+    let mut t = T::new();
+    t.s.active = 1;
+    let (ram, _) = t.raided(RAM4R, RAM0V, 0, Area::Front);
+    let rem = t.add(REM0, 0, Area::Front);
+    t.add_n(YFILLER, 1, Area::Energy, 4);
+    let ev = t.add(ONI, 1, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::UseEvent { card: ev });
+    t.pick(&[rem]);
+    assert!(matches!(t.s.decision, Decision::YesNo { player: 0, .. }), "代わりに退場させるか選ぶ");
+    t.go(Action::Yes);
+    assert_eq!(t.area(ram), Area::Trash);
+    assert_eq!(t.area(rem), Area::Front);
+}
+
+#[test]
+fn bea1_sends_subaru_to_hand_instead_of_ko() {
+    let mut t = T::new();
+    t.add(PFILLER, 0, Area::Energy);
+    let subaru = t.add(SUBARU0, 0, Area::Front);
+    let bea = t.add(BEA1, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: bea, line: Line::Energy });
+    t.pick(&[subaru]);
+    // 相手のターンに、相手の効果で退場させる。
+    t.s.active = 1;
+    t.add_n(YFILLER, 1, Area::Energy, 4);
+    let ev = t.add(ONI, 1, Area::Hand);
+    t.s.decision = Decision::None;
+    t.start(Phase::Main);
+    t.go(Action::UseEvent { card: ev });
+    t.pick(&[subaru]);
+    assert_eq!(t.area(subaru), Area::Hand, "退場する代わりに手札に戻る");
+}
+
+#[test]
+fn rem5r_snipes_only_below_4000_and_trashes_a_base() {
+    let mut t = T::new();
+    let (rem, base) = t.raided(REM5R, REM0, 0, Area::Front);
+    let big = t.add(REM4V, 1, Area::Front);
+    let small = t.add(FILLER, 1, Area::Front);
+    t.start(Phase::Main);
+    t.go(Action::Activate { card: rem, ability: 0 });
+    assert_eq!(t.area(base), Area::Trash, "レイド元を1枚場外へ");
+    t.go(Action::EndMain);
+    assert!(t.legal(&Action::Snipe { card: rem, target: small }));
+    assert!(!t.legal(&Action::Snipe { card: rem, target: big }), "BP4000以上は指定できない");
+}
+
+#[test]
+fn rem3r_draws_on_attack_only_when_all_are_rem() {
+    let mut t = T::new();
+    let (rem, _) = t.raided(REM3R, REM0, 0, Area::Front);
+    t.add(REM0, 0, Area::Energy);
+    t.start(Phase::Attack);
+    t.go(Action::Attack { card: rem });
+    assert!(matches!(t.s.decision, Decision::Select { .. }), "1枚引いて1枚場外に置く");
+
+    let mut t = T::new();
+    let (rem, _) = t.raided(REM3R, REM0, 0, Area::Front);
+    t.add(YFILLER, 0, Area::Energy);
+    t.start(Phase::Attack);
+    t.go(Action::Attack { card: rem });
+    assert!(matches!(t.s.decision, Decision::Block { .. }), "レム以外がいるので引かない");
+}
+
+#[test]
+fn emi2p_needs_to_be_rested_by_own_effect() {
+    let mut t = T::new();
+    t.add_n(PFILLER, 0, Area::Energy, 2);
+    let emi = t.add(EMI2P, 0, Area::Front);
+    let ev = t.add(SHIREN, 0, Area::Hand);
+    t.start(Phase::Main);
+    assert!(!t.legal(&Action::Activate { card: emi, ability: 0 }));
+    t.go(Action::UseEvent { card: ev });
+    let h = t.s.players[0].hand[0];
+    t.pick(&[h]);
+    t.go(Action::Yes);
+    t.pick(&[emi]);
+    first_options(&mut t);
+    assert!(t.rested(emi));
+    assert!(t.legal(&Action::Activate { card: emi, ability: 0 }), "自分の効果でレストになった");
+}
+
+#[test]
+fn bea3_from_deck_by_subaru3_gets_bp_and_becomes_active() {
+    let mut t = T::new();
+    t.add_n(PFILLER, 0, Area::Energy, 3);
+    let subaru = t.add(SUBARU3, 0, Area::Hand);
+    let bea = t.add(BEA3, 0, Area::Deck); // 山札の一番上
+    t.start(Phase::Main);
+    t.go(Action::Play { card: subaru, line: Line::Front });
+    t.go(Action::ChooseOption { index: 1 }); // APを払って公開する
+    t.go(Action::Yes);
+    t.go(Action::ChooseOption { index: 1 }); // フロントLにレストで登場
+    assert!(t.s.players[0].front.contains(&bea));
+    assert!(!t.rested(bea), "自分の効果で登場したのでアクティブに");
+    assert_eq!(t.s.bp(bea), 4000, "山札から登場させたので BP+500");
+}
+
+#[test]
+fn kishou_activates_ap_when_a_candidate_is_picked() {
+    let mut t = T::new();
+    t.add_n(YFILLER, 0, Area::Energy, 2);
+    let emi = t.add(EMI1P, 0, Area::Deck);
+    let ev = t.add(KISHOU, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::UseEvent { card: ev });
+    assert_eq!(t.s.players[0].ap_active, 2);
+    t.pick(&[emi]);
+    let Decision::Choice { n, .. } = t.s.decision else { panic!("APカードを何枚アクティブにするか選ぶ") };
+    t.go(Action::ChooseOption { index: n - 1 });
+    assert_eq!(t.area(emi), Area::Hand);
+    assert_eq!(t.s.players[0].ap_active, 3, "［特徴：王選候補者］を加えたのでAPカード1枚をアクティブに");
+}
+
+#[test]
+fn emi3y_range_grows_with_events_in_trash() {
+    let mut t = T::new();
+    t.add_n(YFILLER, 0, Area::Energy, 3);
+    t.add_n(ONISIS, 0, Area::Trash, 2);
+    let emi = t.add(EMI3Y, 0, Area::Hand);
+    let ev2 = t.add(KISHOU, 0, Area::Hand);
+    let ev3 = t.add(ONISIS, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: emi, line: Line::Front });
+    assert_eq!(t.s.ap_cost_for(ev2, false), 0, "場外のイベント2枚で必要エナジー2以下まで");
+    assert_eq!(t.s.ap_cost_for(ev3, false), 1, "必要エナジー3は対象外");
+}
+
+#[test]
+fn ryuzu_skips_events_with_special_or_final_triggers() {
+    let mut t = T::new();
+    let ryuzu = t.add(RYUZU, 0, Area::Front);
+    t.add(EKIDNA0, 0, Area::Energy);
+    let shiren = t.add(SHIREN, 0, Area::Trash);
+    let futari = t.add(FUTARI, 0, Area::Trash);
+    t.start(Phase::Main);
+    t.go(Action::Activate { card: ryuzu, ability: 0 });
+    match &t.s.decision {
+        Decision::Select { cands, .. } => {
+            assert!(cands.contains(&shiren));
+            assert!(!cands.contains(&futari), "ファイナルトリガーを持つ");
+        }
+        d => panic!("選ぶ場面のはず: {d:?}"),
+    }
+    t.pick(&[shiren]);
+    assert_eq!(t.area(ryuzu), Area::Trash);
+    assert_eq!(t.area(shiren), Area::Hand);
+}
+
+#[test]
+fn fortuna_on_ko_can_play_the_discarded_emilia() {
+    let mut t = T::new();
+    t.s.active = 1;
+    let fortuna = t.add(FORTUNA, 0, Area::Front);
+    let emi = t.add(EMI0P, 0, Area::Hand);
+    t.add_n(YFILLER, 1, Area::Energy, 4);
+    t.add(REM0, 1, Area::Front);
+    let ev = t.add(ONI, 1, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::UseEvent { card: ev });
+    t.pick(&[fortuna]);
+    t.go(Action::Yes);
+    t.pick(&[emi]);
+    t.pick(&[emi]); // 置いたエミリア自身を登場させられる（Q2408）
+    assert!(t.s.players[0].energy.contains(&emi));
+    assert!(t.rested(emi));
+}
+
+#[test]
+fn rem4a_enters_active_and_draws_when_opponent_is_weakened() {
+    let mut t = T::new();
+    t.add_n(YFILLER, 0, Area::Energy, 4);
+    let rem = t.add(REM4A, 0, Area::Hand);
+    let opp = t.add(FILLER, 1, Area::Front);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: rem, line: Line::Front });
+    assert!(!t.rested(rem), "アクティブで登場");
+    t.pick(&[opp]);
+    t.go(Action::EndMain);
+    let before = t.hand(0);
+    t.go(Action::Attack { card: rem });
+    assert_eq!(t.hand(0), before + 1, "元々のBPより低いキャラがいるので1枚引く");
+}
+
+#[test]
+fn shuen_lasts_until_next_turn_with_six_events_in_trash() {
+    let mut t = T::new();
+    t.add_n(YFILLER, 0, Area::Energy, 3);
+    t.add_n(ONISIS, 0, Area::Trash, 6);
+    let pack = t.add(PACK1, 0, Area::Front);
+    let ev = t.add(SHUEN, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::UseEvent { card: ev });
+    t.pick(&[pack]);
+    assert_eq!(t.s.cards[pack as usize].bp_long, 2000, "次の自分のターン開始時まで BP+2000");
+    assert!(t.s.has_keyword(pack, ua_engine::card::Keyword::Impact));
+}
+
+#[test]
+fn rem3b_returns_a_card_and_lowers_ap_of_non_raid_rem() {
+    let mut t = T::new();
+    t.add_n(YFILLER, 0, Area::Energy, 3);
+    let base = t.add(REM0, 0, Area::Front);
+    let rem = t.add(REM3B, 0, Area::Hand);
+    let next = t.add(REM3N, 0, Area::Hand);
+    let raid = t.add(REM3R, 0, Area::Hand);
+    t.start(Phase::Main);
+    // エナジーLのオグリがいるので「全て〈レム〉」を満たさない。
+    t.go(Action::Play { card: rem, line: Line::Front });
+    assert!(!matches!(t.s.decision, Decision::YesNo { .. }));
+    let _ = (base, next, raid);
+
+    let mut t = T::new();
+    t.add_n(REM0, 0, Area::Energy, 3);
+    let base = t.add(REM0, 0, Area::Front);
+    let rem = t.add(REM3B, 0, Area::Hand);
+    let next = t.add(REM3N, 0, Area::Hand);
+    let raid = t.add(REM3R, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: rem, line: Line::Front });
+    t.go(Action::Yes);
+    t.pick(&[base]);
+    assert_eq!(t.area(base), Area::Hand);
+    assert_eq!(t.s.ap_cost_for(next, false), 0, "【レイド】を持たない〈レム〉は消費AP-1");
+    assert_eq!(t.s.ap_cost_for(raid, false), 1, "【レイド】を持つ〈レム〉は対象外");
+}

@@ -313,6 +313,12 @@ pub enum Condition {
         #[serde(default)]
         distinct: bool,
     },
+    /// 自分の場（フロントLとエナジーL）のキャラが全て `filter` に合う（「自分の場にあるキャラが全て〈レム〉」）。
+    OwnCharsAll { filter: Filter },
+    /// このターン中に、このキャラが自分の効果でアクティブからレストになったことがある（2エミリア）。
+    SelfRestedByOwnEffect,
+    /// このターン中に、自分が山札からキャラを登場させるかレイドさせている（3ベアトリス）。
+    PlayedFromDeckThisTurn,
 }
 
 /// 処理の実行条件（`if`）。
@@ -336,6 +342,9 @@ pub struct StepIf {
     /// その処理で選んだ・公開したカードの必要エナジーの合計が、この数以上（030）。
     #[serde(rename = "reqSumMin")]
     pub req_sum_min: Option<u32>,
+    /// その処理で選んだカードに、これに合うものがある（徽章）。
+    #[serde(rename = "pickedAny")]
+    pub picked_any: Option<Filter>,
 }
 
 /// 処理1つ。
@@ -607,6 +616,8 @@ pub enum PlayerEffect {
         /// 手札からレイドするときだけ（俺を誰だと思っていやがる!!）。
         #[serde(default)]
         raid_only: bool,
+        /// 効果を処理した時点の自分の場外のイベントカードこの枚数につき、filter の reqMax を1上げる（3エミリア。Q2404）。
+        req_max_per_trash_events: Option<u8>,
     },
     /// 次に手札から使う filter に合うカードの必要エナジーを減らす。
     NextReqDown { filter: Filter, amount: u8 },
@@ -753,6 +764,9 @@ pub struct Filter {
     pub any: Vec<Filter>,
     /// 必要エナジーの上限 req_max を、自分のリムーブエリアにあるこの特徴の異なるカード名1種類につき1上げる（4-056）。
     pub req_max_per_removed_trait: Option<String>,
+    /// このトリガーを持たない（「【スペシャルトリガー】と【ファイナルトリガー】をどちらも持たず」）。
+    #[serde(default)]
+    pub no_trigger: Vec<TriggerKind>,
 }
 
 /// ACT_ON で対象に行う動作。
@@ -793,6 +807,8 @@ pub enum Act {
     },
     /// 次の（効果を使った側の）自分のターン開始時まで、元々の効果を全て失い、アタックもブロックもできない（4-057）。
     SilenceUntilNextTurn,
+    /// このキャラのレイド元のカードを1枚場外に置く（5レイドレム）。
+    UnderToTrash,
     Grant {
         #[serde(rename = "static")]
         effect: Static,
@@ -846,6 +862,12 @@ pub enum Static {
     CannotAttack,
     /// 自分の【レイド】を持つ names のカードは、このキャラにレイドできる（ロシウ）。
     RaidHost { names: Vec<String> },
+    /// 自分の場の filter に合うキャラが相手の効果で退場する場合、代わりにこのキャラを退場させてもよい（4レイドラム）。
+    KoSubstitute { filter: Filter },
+    /// このキャラが、手札に戻す効果以外の相手の効果で場を離れる場合、代わりに手札に戻す（1ベアトリス）。
+    LeaveToHandByOpp,
+    /// 【狙い撃ち】で、BP が amount 以上のキャラを指定できない（5レイドレム）。
+    SnipeBpBelow { amount: i32 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

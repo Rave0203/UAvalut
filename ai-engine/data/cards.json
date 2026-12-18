@@ -565,11 +565,13 @@
     },
     {
       "no": "UA40BT/REZ-1-022", "name": "エミリア", "type": "CHARACTER", "color": "YELLOW", "req": 0, "ap": 1, "bp": 1500, "gen": 1, "traits": ["王選候補者"],
+      "reprints": ["UA40ST/REZ-1-022"],
       "abilities": [],
       "trigger": {"kind": "GET", "steps": [{"op": "ADD_THIS_TO_HAND"}]}
     },
     {
       "no": "UA40BT/REZ-1-001", "name": "パック", "type": "CHARACTER", "color": "YELLOW", "req": 1, "ap": 1, "bp": 2000, "gen": 1, "alsoEvent": true,
+      "reprints": ["UA40ST/REZ-1-001"],
       "abilities": [
         {"id": "impact_nullify", "when": {"event": "CONTINUOUS"}, "statics": [{"kind": "KEYWORD", "keyword": "IMPACT_NULLIFY"}]}
       ],
@@ -637,6 +639,7 @@
     },
     {
       "no": "UA40BT/REZ-1-033", "name": "精霊術師", "type": "EVENT", "color": "YELLOW", "req": 4, "ap": 1,
+      "reprints": ["UA40ST/REZ-1-033"],
       "abilities": [
         {"id": "event", "when": {"event": "EVENT_USE"}, "steps": [{"op": "ACT_ON", "target": {"side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "filter": {"bpMax": 5000}}, "do": [{"act": "REST"}], "insteadIf": {"cond": {"type": "OWN_FIELD_HAS_NAME", "name": "エミリア"}, "do": [{"act": "KO"}]}}, {"op": "LOOK_TOP", "count": 1, "pick": {"min": 0, "max": 1, "filter": {}, "to": "TRASH"}, "rest": "TOP", "if": {"cond": {"type": "ALL", "of": [{"type": "OWN_FIELD_HAS_NAME", "name": "エミリア"}, {"type": "OWN_FIELD_HAS_NAME", "name": "パック"}]}}}]}
       ],
@@ -644,6 +647,7 @@
     },
     {
       "no": "UA40BT/REZ-1-029", "name": "E・M・T", "type": "EVENT", "color": "YELLOW", "req": 3, "ap": 1,
+      "reprints": ["UA40ST/REZ-1-029"],
       "abilities": [
         {"id": "event", "when": {"event": "EVENT_USE"}, "steps": [{"op": "ACTIVATE_AP", "min": 0, "max": 2}]}
       ],

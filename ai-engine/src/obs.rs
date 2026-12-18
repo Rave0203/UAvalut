@@ -309,6 +309,7 @@ pub fn observe(s: &State, player: u8) -> Observation {
                 YesNoFor::RaidToFront { .. } => 2.0,
                 YesNoFor::PayAp { .. } => 3.0,
                 YesNoFor::ReplaceLeave { .. } => 4.0,
+                YesNoFor::SubstituteKo { .. } => 5.0,
             };
         }
         Decision::Choice { n, purpose, .. } => {

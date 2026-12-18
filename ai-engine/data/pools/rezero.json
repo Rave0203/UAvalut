@@ -1,0 +1,643 @@
+{
+  "schema": "ua-dsl/1",
+  "note": "リゼロ 黄・紫のカードプール（デッキ最適化用）。読みの案は docs/effects-spec-pools.md。",
+  "pools": {
+    "yellow_rezero": ["EX17BT/REZ-2-001", "EX17BT/REZ-2-002", "EX17BT/REZ-2-003", "EX17BT/REZ-2-004", "EX17BT/REZ-2-005", "EX17BT/REZ-2-006", "EX17BT/REZ-2-007", "EX17BT/REZ-2-008", "EX17BT/REZ-2-009", "EX17BT/REZ-2-010", "EX17BT/REZ-2-011", "EX17BT/REZ-2-012", "UA40BT/REZ-1-001", "UA40BT/REZ-1-002", "UA40BT/REZ-1-003", "UA40BT/REZ-1-004", "UA40BT/REZ-1-005", "UA40BT/REZ-1-006", "UA40BT/REZ-1-007", "UA40BT/REZ-1-008", "UA40BT/REZ-1-009", "UA40BT/REZ-1-010", "UA40BT/REZ-1-011", "UA40BT/REZ-1-012", "UA40BT/REZ-1-013", "UA40BT/REZ-1-014", "UA40BT/REZ-1-015", "UA40BT/REZ-1-016", "UA40BT/REZ-1-017", "UA40BT/REZ-1-018", "UA40BT/REZ-1-019", "UA40BT/REZ-1-020", "UA40BT/REZ-1-021", "UA40BT/REZ-1-022", "UA40BT/REZ-1-023", "UA40BT/REZ-1-024", "UA40BT/REZ-1-025", "UA40BT/REZ-1-026", "UA40BT/REZ-1-027", "UA40BT/REZ-1-028", "UA40BT/REZ-1-029", "UA40BT/REZ-1-030", "UA40BT/REZ-1-031", "UA40BT/REZ-1-032", "UA40BT/REZ-1-033", "UA40ST/REZ-1-001", "UA40ST/REZ-1-007", "UA40ST/REZ-1-010", "UA40ST/REZ-1-016", "UA40ST/REZ-1-022", "UA40ST/REZ-1-024", "UA40ST/REZ-1-028", "UA40ST/REZ-1-029", "UA40ST/REZ-1-033", "UA40ST/REZ-1-101", "UA40ST/REZ-1-102", "UA40ST/REZ-1-103", "UA40ST/REZ-1-104", "UA40ST/REZ-1-105", "UA40ST/REZ-1-106", "UA40ST/REZ-1-107", "UA40ST/REZ-1-108", "UA40ST/REZ-1-109"],
+    "purple_rezero": ["EX17BT/REZ-2-022", "EX17BT/REZ-2-023", "EX17BT/REZ-2-024", "EX17BT/REZ-2-025", "EX17BT/REZ-2-026", "EX17BT/REZ-2-027", "EX17BT/REZ-2-028", "EX17BT/REZ-2-029", "EX17BT/REZ-2-030", "EX17BT/REZ-2-031", "UA40BT/REZ-1-067", "UA40BT/REZ-1-068", "UA40BT/REZ-1-069", "UA40BT/REZ-1-070", "UA40BT/REZ-1-071", "UA40BT/REZ-1-072", "UA40BT/REZ-1-073", "UA40BT/REZ-1-074", "UA40BT/REZ-1-075", "UA40BT/REZ-1-076", "UA40BT/REZ-1-077", "UA40BT/REZ-1-078", "UA40BT/REZ-1-079", "UA40BT/REZ-1-080", "UA40BT/REZ-1-081", "UA40BT/REZ-1-082", "UA40BT/REZ-1-083", "UA40BT/REZ-1-084", "UA40BT/REZ-1-085", "UA40BT/REZ-1-086", "UA40BT/REZ-1-087", "UA40BT/REZ-1-088", "UA40BT/REZ-1-089", "UA40BT/REZ-1-090", "UA40BT/REZ-1-091", "UA40BT/REZ-1-092", "UA40BT/REZ-1-093", "UA40BT/REZ-1-094", "UA40BT/REZ-1-095", "UA40BT/REZ-1-096", "UA40BT/REZ-1-097", "UA40BT/REZ-1-098", "UA40BT/REZ-1-099", "UA40BT/REZ-1-100", "UA40ST/REZ-1-112", "UA40ST/REZ-1-113"]
+  },
+  "cards": [
+    {
+      "no": "UA40BT/REZ-1-003", "name": "フレデリカ・バウマン", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "abilities": [
+        { "id": "req_down", "when": { "event": "CONTINUOUS", "zone": "HAND" }, "condition": { "type": "OPP_FIELD_HAS_COLOR", "colors": ["BLUE", "PURPLE"] }, "statics": [{ "kind": "REQ_DOWN", "amount": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA40BT/REZ-1-004", "name": "ベアトリス", "type": "CHARACTER", "color": "YELLOW",
+      "req": 4, "ap": 2, "bp": 4000, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "ACTIVATE_AP", "min": 0, "max": 1, "if": { "cond": { "type": "USED_EVENT_THIS_TURN" } } }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-005", "name": "ペトラ・レイテ", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 500, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "excludeSelf": true }, "do": [{ "act": "BP", "amount": 1000 }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-006", "name": "ラム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 1000, "gen": 1,
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "GEN_ENERGY", "amount": 1 } }, { "act": "GRANT", "static": { "kind": "KO_AT_MAIN_END" } }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA40BT/REZ-1-007", "name": "ラム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "reprints": ["UA40ST/REZ-1-007"],
+      "abilities": [],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-008", "name": "ラム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "abilities": [
+        { "id": "step", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "STEP" }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-009", "name": "ラム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 1, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "LOOK_TOP", "id": "look", "count": 3, "pick": { "min": 0, "max": 1, "filter": { "names": ["ラム", "レム", "ロズワール・L・メイザース"] } }, "rest": "BOTTOM" }, { "op": "DISCARD", "count": 1, "if": { "step": "look", "picked": 1 } }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA40BT/REZ-1-010", "name": "ラム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 2500, "gen": 2,
+      "reprints": ["UA40ST/REZ-1-010"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "condition": { "type": "ANY", "of": [{ "type": "OWN_FIELD_HAS_NAME", "name": "レム" }, { "type": "OWN_FIELD_HAS_NAME", "name": "ロズワール・L・メイザース" }] }, "steps": [{ "op": "DRAW", "count": 1 }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-011", "name": "ラム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "ラム" },
+      "abilities": [
+        { "id": "substitute", "raidOnly": true, "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [{ "type": "NOT", "cond": { "type": "MY_TURN" } }, { "type": "SELF_IN_ZONE", "zone": "FRONT" }] }, "statics": [{ "kind": "KO_SUBSTITUTE", "filter": { "name": "レム" } }] },
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [{ "op": "CHOOSE", "options": [{ "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "all": true, "filter": { "bpMin": 1500 } }, "do": [{ "act": "BP", "amount": -1000 }] }] }, { "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1, "filter": { "bpMin": 2500 } }, "do": [{ "act": "BP", "amount": -2000 }] }] }] }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-012", "name": "レム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "abilities": [],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-013", "name": "レム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "abilities": [
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-014", "name": "レム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 1, "ap": 1, "bp": 2500, "gen": 1,
+      "abilities": [
+        { "id": "step", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "STEP" }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA40BT/REZ-1-015", "name": "レム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 3500, "gen": 1,
+      "raid": { "onto": "レム" },
+      "abilities": [
+        { "id": "bp", "raidOnly": true, "when": { "event": "CONTINUOUS" }, "condition": { "type": "MY_TURN" }, "statics": [{ "kind": "BP", "amount": 500 }] },
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 }] },
+        { "id": "activate", "raidOnly": true, "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "SELF_IN_ZONE", "zone": "FRONT" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "bpMin": 1500 } }, "do": [{ "act": "BP", "amount": -1000 }] }] },
+        { "id": "on_attack", "raidOnly": true, "when": { "event": "ON_ATTACK" }, "condition": { "type": "OWN_CHARS_ALL", "filter": { "name": "レム" } }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-016", "name": "レム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 2500, "gen": 1,
+      "reprints": ["UA40ST/REZ-1-016"],
+      "abilities": [
+        { "id": "gen", "when": { "event": "CONTINUOUS" }, "condition": { "type": "SELF_ACTIVE" }, "statics": [{ "kind": "GEN_ENERGY", "amount": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA40BT/REZ-1-017", "name": "レム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "abilities": [
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-018", "name": "レム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1, "filter": { "bpMin": 2500 } }, "do": [{ "act": "BP", "amount": -2000 }] }] }
+      ],
+      "trigger": { "kind": "COLOR", "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1 }, "do": [{ "act": "REST" }, { "act": "FREEZE" }] }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-019", "name": "レム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "レム" },
+      "abilities": [
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [{ "op": "PLAY_FROM_HAND", "min": 0, "max": 1, "state": "REST", "filter": { "names": ["ラム", "レム"], "color": "YELLOW", "reqMax": 3, "apEq": 1 } }] },
+        { "id": "activate", "raidOnly": true, "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "SELF_IN_ZONE", "zone": "FRONT" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "excludeSelf": true, "filter": { "names": ["ラム", "レム"] } }, "do": [{ "act": "GRANT", "static": { "kind": "KEYWORD", "keyword": "IMPACT", "value": 1 } }] }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-020", "name": "レム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 5, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "レム" },
+      "abilities": [
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "condition": { "type": "OWN_CHARS_ALL", "filter": { "noTrait": true } }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "KEYWORD", "keyword": "IMPACT", "value": 1 } }] }] },
+        { "id": "activate", "raidOnly": true, "when": { "event": "ACTIVATE_MAIN" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "KEYWORD", "keyword": "SNIPE" } }, { "act": "GRANT", "static": { "kind": "SNIPE_BP_BELOW", "amount": 4000 } }, { "act": "UNDER_TO_TRASH" }] }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-021", "name": "ロズワール・L・メイザース", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "ALL", "of": [{ "type": "SELF_IN_ZONE", "zone": "FRONT" }, { "type": "OWN_FIELD_HAS_NAME", "name": "ラム" }, { "type": "OWN_FIELD_HAS_NAME", "name": "レム" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-024", "name": "エミリア", "type": "CHARACTER", "color": "YELLOW",
+      "req": 1, "ap": 1, "bp": 1500, "gen": 2,
+      "traits": ["王選候補者"],
+      "reprints": ["UA40ST/REZ-1-024"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "excludeSelf": true, "filter": { "reqMax": 1 } }, "do": [{ "act": "TO_HAND" }], "id": "back" }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "TO_HAND" }], "if": { "step": "back", "done": false } }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA40BT/REZ-1-028", "name": "フェルト", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 2500, "gen": 1,
+      "traits": ["王選候補者"],
+      "reprints": ["UA40ST/REZ-1-028"],
+      "abilities": [
+        { "id": "req_down", "when": { "event": "CONTINUOUS", "zone": "HAND" }, "condition": { "type": "OWN_FIELD_EMPTY" }, "statics": [{ "kind": "REQ_DOWN", "amount": 2 }] },
+        { "id": "step", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "STEP" }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA40BT/REZ-1-030", "name": "鬼の姉妹", "type": "EVENT", "color": "YELLOW",
+      "req": 3, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "ACTIVATE_AP", "min": 0, "max": 2 }] }
+      ],
+      "trigger": { "kind": "FINAL", "steps": [{ "op": "DECK_TOP_TO_LIFE", "count": 1, "if": { "cond": { "type": "OWN_LIFE_AT_MOST", "count": 0 } } }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-031", "name": "鬼の力", "type": "EVENT", "color": "YELLOW",
+      "req": 4, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "bpMax": 3000 }, "bpMaxUp": { "cases": [{ "cond": { "type": "OWN_FIELD_HAS_NAME", "name": "レム" }, "value": 5000 }] } }, "do": [{ "act": "KO" }] }] }
+      ],
+      "trigger": { "kind": "SPECIAL", "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1 }, "do": [{ "act": "KO" }] }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-032", "name": "終焉の獣", "type": "EVENT", "color": "YELLOW",
+      "req": 3, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "filter": { "name": "パック" } }, "do": [{ "act": "BP", "amount": 2000 }, { "act": "GRANT", "static": { "kind": "KEYWORD", "keyword": "IMPACT", "value": 1 } }], "insteadIf": { "cond": { "type": "EVENTS_IN_TRASH_AT_LEAST", "count": 6 }, "do": [{ "act": "BP_UNTIL_NEXT_TURN", "amount": 2000 }, { "act": "GRANT_UNTIL_NEXT_TURN", "static": { "kind": "KEYWORD", "keyword": "IMPACT", "value": 1 } }] } }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA40ST/REZ-1-102", "name": "ラインハルト・ヴァン・アストレア", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "abilities": [
+        { "id": "bp", "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [{ "type": "MY_TURN" }, { "type": "OWN_FIELD_HAS_NAME", "name": "フェルト" }] }, "statics": [{ "kind": "BP", "amount": 1000 }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA40ST/REZ-1-103", "name": "レム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA40ST/REZ-1-104", "name": "レム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 4, "ap": 2, "bp": 4000, "gen": 1,
+      "entersActive": true,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 2, "filter": { "bpMin": 1500 } }, "do": [{ "act": "BP", "amount": -1000 }] }] },
+        { "id": "on_attack", "when": { "event": "ON_ATTACK" }, "condition": { "type": "OPP_WEAKENED_AT_LEAST", "count": 1 }, "steps": [{ "op": "DRAW", "count": 1 }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA40ST/REZ-1-105", "name": "エミリア", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "traits": ["王選候補者"],
+      "abilities": [
+        { "id": "bp", "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [{ "type": "MY_TURN" }, { "type": "USED_EVENT_THIS_TURN" }] }, "statics": [{ "kind": "BP", "amount": 1000 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA40ST/REZ-1-107", "name": "フェルト", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 1,
+      "traits": ["王選候補者"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "MAY_PAY_AP", "id": "pay", "amount": 1, "steps": [{ "op": "CHOOSE", "options": [{ "steps": [{ "op": "OPP_DISCARD", "count": 1 }, { "op": "DRAW", "count": 1 }] }, { "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }] }, { "op": "FETCH", "from": ["TRASH"], "filter": { "name": "徽章" }, "min": 0, "max": 1, "to": "HAND" }] }] }] }] },
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "DISCARD", "count": 1 }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "UNBLOCKABLE_BY", "filter": { "bpMin": 4000 } } }] }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA40ST/REZ-1-108", "name": "ロズワール邸", "type": "FIELD", "color": "YELLOW",
+      "req": 3, "ap": 1, "gen": 2,
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "LOOK_TOP", "count": 1, "pick": { "min": 0, "max": 1, "filter": {}, "to": "TOP" }, "rest": "BOTTOM" }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA40ST/REZ-1-109", "name": "徽章", "type": "EVENT", "color": "YELLOW",
+      "req": 2, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "LOOK_TOP", "id": "look", "count": 5, "pick": { "min": 0, "max": 1, "filter": { "any": [{ "trait": "王選候補者" }, { "type": "EVENT" }] } }, "rest": "BOTTOM" }, { "op": "ACTIVATE_AP", "min": 0, "max": 1, "if": { "step": "look", "pickedAny": { "trait": "王選候補者" } } }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "EX17BT/REZ-2-002", "name": "フレデリカ・バウマン", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "condition": { "type": "ALL", "of": [{ "type": "SELF_IN_ZONE", "zone": "ENERGY" }, { "type": "USED_EVENT_THIS_TURN" }] }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }] }] },
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "excludeSelf": true }, "do": [{ "act": "BP", "amount": 1000 }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "EX17BT/REZ-2-004", "name": "ラム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "abilities": [
+        { "id": "bp", "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [{ "type": "MY_TURN" }, { "type": "OPP_WEAKENED_AT_LEAST", "count": 1 }] }, "statics": [{ "kind": "BP", "amount": 1500 }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX17BT/REZ-2-005", "name": "ラム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "abilities": [
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }] },
+        { "id": "bp", "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [{ "type": "MY_TURN" }, { "type": "ANY", "of": [{ "type": "OWN_FIELD_HAS_NAME", "name": "レム" }, { "type": "OWN_FIELD_HAS_NAME", "name": "ロズワール・L・メイザース" }] }] }, "statics": [{ "kind": "BP", "amount": 1000 }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "EX17BT/REZ-2-006", "name": "ラム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1, "filter": { "bpMin": 1500 } }, "do": [{ "act": "BP", "amount": -1000 }] }] },
+        { "id": "on_attack", "when": { "event": "ON_ATTACK" }, "condition": { "type": "OPP_WEAKENED_AT_LEAST", "count": 1 }, "steps": [{ "op": "CHOOSE", "options": [{ "steps": [{ "op": "DRAW", "count": 1 }] }, { "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "BP", "amount": 1000 }] }] }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "EX17BT/REZ-2-007", "name": "レム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 1, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [
+        { "id": "raided", "when": { "event": "ON_RAIDED_UPON" }, "condition": { "type": "OWN_CHARS_ALL", "filter": { "name": "レム" } }, "steps": [{ "op": "DRAW", "count": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "EX17BT/REZ-2-008", "name": "レム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "GROUP", "if": { "cond": { "type": "NOT", "cond": { "type": "OPP_WEAKENED_AT_LEAST", "count": 1 } } }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 }] }, { "op": "GROUP", "if": { "cond": { "type": "OPP_WEAKENED_AT_LEAST", "count": 1 } }, "steps": [{ "op": "CHOOSE", "options": [{ "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 }] }, { "steps": [{ "op": "DRAW", "count": 1 }] }] }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "EX17BT/REZ-2-009", "name": "レム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 2500, "gen": 1,
+      "abilities": [
+        { "id": "req_down", "when": { "event": "CONTINUOUS", "zone": "HAND" }, "condition": { "type": "OWN_FIELD_EMPTY" }, "statics": [{ "kind": "REQ_DOWN", "amount": 2 }] },
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "LOOK_TOP", "count": 1, "pick": { "min": 0, "max": 1, "filter": {}, "to": "TRASH" }, "rest": "TOP" }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX17BT/REZ-2-010", "name": "レム", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "condition": { "type": "OWN_CHARS_ALL", "filter": { "name": "レム" } }, "limit": { "oncePerTurnByName": true }, "steps": [{ "op": "MAY", "id": "back", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "filter": { "reqMax": 3 } }, "do": [{ "act": "TO_HAND" }], "id": "b" }, { "op": "GROUP", "if": { "step": "b", "done": true }, "steps": [{ "op": "PLAYER_EFFECT", "effect": { "kind": "NEXT_AP_DOWN", "filter": { "name": "レム", "hasRaid": false }, "amount": 1 } }] }] }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "EX17BT/REZ-2-011", "name": "エミリア", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 1,
+      "traits": ["王選候補者"],
+      "abilities": [
+        { "id": "step", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "STEP" }] },
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "limit": { "oncePerTurnByName": true }, "steps": [{ "op": "PLAYER_EFFECT", "effect": { "kind": "NEXT_AP_DOWN", "filter": { "type": "EVENT", "reqMax": 1 }, "amount": 1, "reqMaxPerTrashEvents": 2 } }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-067", "name": "ガーフィール・ティンゼル", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 2, "bp": 4000, "gen": 1,
+      "entersActive": true,
+      "abilities": [
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }] },
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1 }, "do": [{ "act": "BP", "amount": -2500 }] }] },
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "SELF_IN_ZONE", "zone": "FRONT" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-068", "name": "ナツキ・スバル", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-070", "name": "ナツキ・スバル", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "CHOOSE", "options": [{ "steps": [{ "op": "DRAW", "count": 1 }, { "op": "CHOOSE", "options": [{ "steps": [{ "op": "HAND_TO_DECK_TOP", "count": 1 }] }, { "steps": [{ "op": "DISCARD", "count": 1 }] }] }] }, { "steps": [{ "op": "MAY_PAY_AP", "id": "pay", "amount": 1, "steps": [{ "op": "REVEAL_TOP_PLAY", "filter": { "name": "ベアトリス" } }] }] }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA40BT/REZ-1-072", "name": "ベアトリス", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "abilities": [],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-074", "name": "ベアトリス", "type": "CHARACTER", "color": "PURPLE",
+      "req": 1, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "filter": { "name": "ナツキ・スバル" } }, "do": [{ "act": "GRANT_UNTIL_NEXT_TURN", "static": { "kind": "LEAVE_TO_HAND_BY_OPP" } }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-075", "name": "ベアトリス", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "condition": { "type": "SELF_PLAYED_BY_EFFECT" }, "steps": [{ "op": "DRAW", "count": 1 }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-079", "name": "ラム", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "abilities": [
+        { "id": "req_down", "when": { "event": "CONTINUOUS", "zone": "HAND" }, "condition": { "type": "OPP_FIELD_HAS_COLOR", "colors": ["YELLOW", "BLUE"] }, "statics": [{ "kind": "REQ_DOWN", "amount": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA40BT/REZ-1-080", "name": "ラム", "type": "CHARACTER", "color": "PURPLE",
+      "req": 1, "ap": 1, "bp": 1500, "gen": 2,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "excludeSelf": true, "filter": { "reqMax": 1 } }, "do": [{ "act": "TO_HAND" }], "id": "back" }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "TO_HAND" }], "if": { "step": "back", "done": false } }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA40BT/REZ-1-081", "name": "エミリア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "traits": ["王選候補者"],
+      "abilities": [],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-082", "name": "エミリア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1000, "gen": 1,
+      "traits": ["王選候補者"],
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "GEN_ENERGY", "amount": 1 } }, { "act": "GRANT", "static": { "kind": "KO_AT_MAIN_END" } }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA40BT/REZ-1-083", "name": "エミリア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1000, "gen": 1,
+      "traits": ["王選候補者"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "LOOK_TOP", "count": 2, "pick": { "min": 0, "max": 1, "filter": {}, "to": "TRASH" }, "rest": "TOP" }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-084", "name": "エミリア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 1, "ap": 1, "bp": 2500, "gen": 1,
+      "traits": ["王選候補者"],
+      "abilities": [],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-085", "name": "エミリア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "traits": ["王選候補者"],
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "ALL", "of": [{ "type": "SELF_IN_ZONE", "zone": "FRONT" }, { "type": "SELF_RESTED_BY_OWN_EFFECT" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "PLAYER_EFFECT", "effect": { "kind": "NEXT_REQ_DOWN", "filter": { "name": "エミリア" }, "amount": 1 } }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-086", "name": "エミリア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 2, "ap": 1, "bp": 2500, "gen": 1,
+      "traits": ["王選候補者"],
+      "abilities": [
+        { "id": "gen", "when": { "event": "CONTINUOUS" }, "condition": { "type": "SELF_ACTIVE" }, "statics": [{ "kind": "GEN_ENERGY", "amount": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA40BT/REZ-1-087", "name": "エミリア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 3000, "gen": 1,
+      "traits": ["王選候補者"],
+      "abilities": [
+        { "id": "bp", "when": { "event": "CONTINUOUS" }, "condition": { "type": "MY_TURN" }, "statics": [{ "kind": "BP", "amount": 1000 }] },
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "MAY", "id": "rm", "steps": [{ "op": "TRASH_TO_REMOVED", "id": "rm", "min": 1, "max": 1, "filter": { "name": "”聖域”の”試練”" } }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }], "if": { "step": "rm", "picked": 1 } }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-088", "name": "エミリア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "traits": ["王選候補者"],
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "ALL", "of": [{ "type": "SELF_IN_ZONE", "zone": "FRONT" }, { "type": "SELF_RESTED_BY_OWN_EFFECT" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }, { "act": "BP_UNTIL_NEXT_TURN", "amount": 1000 }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-089", "name": "エミリア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 5, "ap": 1, "bp": 4000, "gen": 2,
+      "raid": { "onto": "エミリア" },
+      "traits": ["王選候補者"],
+      "abilities": [
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }], "raidOnly": true },
+        { "id": "unblockable", "raidOnly": true, "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "UNBLOCKABLE_BY", "filter": { "bpMax": 2000 } }] },
+        { "id": "unblocked", "raidOnly": true, "when": { "event": "ON_UNBLOCKED" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1 }, "do": [{ "act": "REST" }] }] },
+        { "id": "swap", "raidOnly": true, "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "SELF_IN_ZONE", "zone": "ENERGY" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT"], "min": 1, "max": 1 }, "do": [{ "act": "SWAP_WITH_SOURCE" }] }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-090", "name": "エミリア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 6, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "エミリア" },
+      "traits": ["王選候補者"],
+      "abilities": [
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1 }, "do": [{ "act": "BP", "amount": -3500 }] }] },
+        { "id": "activate", "raidOnly": true, "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "ALL", "of": [{ "type": "SELF_IN_ZONE", "zone": "FRONT" }, { "type": "NOT", "cond": { "type": "SELF_ACTIVE" } }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1, "filter": { "bpMax": 1500 } }, "do": [{ "act": "KO" }] }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }, { "act": "GRANT", "static": { "kind": "KEYWORD", "keyword": "IMPACT", "value": 1 } }] }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-091", "name": "エキドナ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "traits": ["魔女"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "LOOK_TOP", "id": "look", "count": 7, "pick": { "min": 0, "max": 1, "filter": { "name": "”聖域”の”試練”" } }, "rest": "BOTTOM" }, { "op": "DISCARD", "count": 1, "if": { "step": "look", "picked": 1 } }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA40BT/REZ-1-092", "name": "エキドナ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 1, "ap": 1, "bp": 2000, "gen": 1,
+      "traits": ["魔女"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-093", "name": "エキドナ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "エキドナ" },
+      "traits": ["魔女"],
+      "abilities": [
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [{ "op": "DRAW", "count": 1 }] },
+        { "id": "activate", "raidOnly": true, "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "SELF_IN_ZONE", "zone": "FRONT" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "rested": false } }, "do": [{ "act": "REST" }], "id": "r" }, { "op": "DRAW", "count": 1, "if": { "step": "r", "done": true } }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-098", "name": "”聖域”の”試練”", "type": "EVENT", "color": "PURPLE",
+      "req": 2, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "DRAW", "count": 2 }, { "op": "DISCARD", "count": 1 }, { "op": "MAY", "id": "rest", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "rested": false } }, "do": [{ "act": "REST" }], "id": "r" }, { "op": "ACTIVATE_AP", "min": 0, "max": 1, "if": { "step": "r", "done": true } }] }] }
+      ],
+      "trigger": { "kind": "COLOR", "steps": [{ "op": "FETCH", "from": ["TRASH"], "filter": { "type": "CHARACTER", "color": "PURPLE", "reqMax": 2, "apEq": 1 }, "min": 1, "max": 1, "to": "FRONT_ACTIVE" }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-099", "name": "――二人とも、大好き", "type": "EVENT", "color": "PURPLE",
+      "req": 3, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "ACTIVATE_AP", "min": 0, "max": 2 }] }
+      ],
+      "trigger": { "kind": "FINAL", "steps": [{ "op": "DECK_TOP_TO_LIFE", "count": 1, "if": { "cond": { "type": "OWN_LIFE_AT_MOST", "count": 0 } } }] }
+    },
+    {
+      "no": "UA40BT/REZ-1-100", "name": "もう逃がしてあげないから！", "type": "EVENT", "color": "PURPLE",
+      "req": 4, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "bpMax": 3000 }, "bpMaxUp": { "cases": [{ "cond": { "type": "OWN_FIELD_HAS_NAME", "name": "エミリア" }, "value": 5000 }] } }, "do": [{ "act": "KO" }] }] }
+      ],
+      "trigger": { "kind": "SPECIAL", "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1 }, "do": [{ "act": "KO" }] }] }
+    },
+    {
+      "no": "UA40ST/REZ-1-112", "name": "ベアトリス", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3500, "gen": 1,
+      "abilities": [
+        { "id": "bp", "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [{ "type": "MY_TURN" }, { "type": "PLAYED_FROM_DECK_THIS_TURN" }] }, "statics": [{ "kind": "BP", "amount": 500 }] },
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "condition": { "type": "SELF_PLAYED_BY_EFFECT" }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA40ST/REZ-1-113", "name": "エキドナ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "traits": ["魔女"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "MAY", "id": "pay", "steps": [{ "op": "CHOOSE", "options": [{ "steps": [{ "op": "DISCARD", "count": 1, "id": "d" }, { "op": "FETCH", "from": ["TRASH"], "filter": { "name": "”聖域”の”試練”" }, "min": 1, "max": 1, "to": "HAND", "if": { "step": "d", "picked": 1 } }] }, { "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "rested": false } }, "do": [{ "act": "REST" }], "id": "r" }, { "op": "FETCH", "from": ["TRASH"], "filter": { "name": "”聖域”の”試練”" }, "min": 1, "max": 1, "to": "HAND", "if": { "step": "r", "done": true } }] }] }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX17BT/REZ-2-023", "name": "フォルトナ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }, { "act": "GRANT", "static": { "kind": "CANNOT_ATTACK" } }] }] },
+        { "id": "on_ko", "when": { "event": "ON_KO" }, "steps": [{ "op": "MAY", "id": "dis", "steps": [{ "op": "DISCARD", "count": 1, "id": "d" }, { "op": "FETCH", "from": ["TRASH"], "filter": { "name": "エミリア", "color": "PURPLE", "reqMax": 0, "type": "CHARACTER" }, "min": 0, "max": 1, "to": "ENERGY_REST", "if": { "step": "d", "picked": 1 } }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX17BT/REZ-2-026", "name": "リューズ・メイエル", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }, { "cost": "KO_SELF" }] }, "condition": { "type": "ANY", "of": [{ "type": "OWN_FIELD_HAS_NAME", "name": "エキドナ" }, { "type": "OWN_FIELD_HAS_NAME", "name": "ベアトリス" }] }, "steps": [{ "op": "FETCH", "from": ["TRASH"], "filter": { "type": "EVENT", "color": "PURPLE", "reqMax": 3, "noTrigger": ["SPECIAL", "FINAL"] }, "min": 0, "max": 1, "to": "HAND" }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX17BT/REZ-2-027", "name": "エミリア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "traits": ["王選候補者"],
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "ALL", "of": [{ "type": "SELF_IN_ZONE", "zone": "FRONT" }, { "type": "SELF_RESTED_BY_OWN_EFFECT" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "EX17BT/REZ-2-028", "name": "エミリア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 2, "ap": 1, "bp": 2000, "gen": 1,
+      "traits": ["王選候補者"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "condition": { "type": "OWN_COUNT_AT_LEAST", "count": 1, "filter": { "trait": "魔女" } }, "steps": [{ "op": "DRAW", "count": 1 }] },
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "DISCARD", "count": 1 }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "GEN_ENERGY", "amount": 1 } }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "EX17BT/REZ-2-029", "name": "エキドナ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "traits": ["魔女"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "MAY", "id": "dis", "steps": [{ "op": "DISCARD", "count": 1, "id": "d" }, { "op": "LOOK_TOP", "count": 1, "pick": { "min": 0, "max": 1, "filter": {}, "to": "TOP" }, "rest": "BOTTOM", "if": { "step": "d", "picked": 1 } }, { "op": "DRAW", "count": 1, "if": { "step": "d", "picked": 1 } }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX17BT/REZ-2-030", "name": "エキドナ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "traits": ["魔女"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "filter": { "noTrait": false } }, "do": [{ "act": "GRANT", "static": { "kind": "CANNOT_ATTACK" } }, { "act": "MOVE_LINE" }] }] },
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "SELF_PLAYED_THIS_TURN" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "rested": false } }, "do": [{ "act": "REST" }], "id": "r" }, { "op": "GROUP", "if": { "step": "r", "done": true }, "steps": [{ "op": "CHOOSE", "options": [{ "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1, "filter": { "bpMin": 2000 } }, "do": [{ "act": "BP", "amount": -1500 }] }] }, { "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "excludeSelf": true }, "do": [{ "act": "BP", "amount": 2000 }] }] }] }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX17BT/REZ-2-031", "name": "魔晶石", "type": "EVENT", "color": "PURPLE",
+      "req": 3, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "FETCH", "from": ["TRASH"], "filter": { "name": "ベアトリス" }, "min": 0, "max": 1, "to": "HAND" }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    }
+  ]
+}

@@ -87,6 +87,8 @@ pub struct Inst {
     pub silenced: Option<u8>,
     /// このターンにブロックした回数（【2回ブロック】）。
     pub blocks: u8,
+    /// このターン中に、自分の効果でアクティブからレストになった（2エミリア）。
+    pub rested_by_own: bool,
     /// 次の（この番号のプレイヤーの）ターン開始時まで持っている効果（1-048 キタン）。
     pub long_grants: Vec<(Static, u8)>,
 }
@@ -147,6 +149,8 @@ pub struct Player {
     pub delayed_ko: Vec<(CardId, CardId)>,
     /// このターンにレイドしたキャラのカード名（Q2291）。
     pub raided_names: Vec<&'static str>,
+    /// このターン中に、山札からキャラを登場させるかレイドさせた（3ベアトリス）。
+    pub played_from_deck: bool,
 }
 
 /// 【レイド】トリガーの使い方。
@@ -229,6 +233,8 @@ pub enum YesNoFor {
     PayAp { ctx: usize, id: &'static str, amount: u8, steps: &'static [Step] },
     /// 場を離れる代わりに、下の裏向きのカードを1枚場外に置くか（グレンラガン）。
     ReplaceLeave { card: CardId, to: Area },
+    /// 相手の効果で退場する card の代わりに、sub を退場させるか（4レイドラム）。
+    SubstituteKo { card: CardId, sub: CardId },
 }
 
 /// 何についての選択肢か。
@@ -541,6 +547,7 @@ impl State {
             played_turn: 0,
             silenced: None,
             blocks: 0,
+            rested_by_own: false,
             long_grants: Vec::new(),
         });
         self.put(id, area);

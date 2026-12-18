@@ -51,6 +51,9 @@ impl State {
         if !matches!(from, Area::Front | Area::Energy) {
             c.silenced = None;
         }
+        if !matches!(area, Area::Front | Area::Energy) {
+            c.rested_by_own = false;
+        }
         c.area = area;
         c.known_in_deck = area == Area::Deck;
         c.public_in_deck = area == Area::Deck && from_public;
@@ -428,7 +431,7 @@ impl State {
             }
         });
         for e in &self.players[c.owner as usize].effects {
-            if let PlayerEffect::NextApDown { filter, amount, raid_only } = e {
+            if let PlayerEffect::NextApDown { filter, amount, raid_only, .. } = e {
                 if (raid || !*raid_only) && self.matches(id, filter) {
                     cost -= *amount as i32;
                     break;
@@ -573,6 +576,14 @@ impl State {
             Condition::SelfPlayedThisTurn => self.on_field(source) && self.cards[source as usize].played_turn == self.turn,
             Condition::FirstAttackThisTurn => p.attacked.len() == 1,
             Condition::DeckAtMost { count } => p.deck.len() <= *count as usize,
+            Condition::OwnCharsAll { filter } => p
+                .front
+                .iter()
+                .chain(&p.energy)
+                .filter(|&&id| self.cards[id as usize].def.card_type == CardType::Character)
+                .all(|&id| self.matches(id, filter)),
+            Condition::SelfRestedByOwnEffect => self.on_field(source) && self.cards[source as usize].rested_by_own,
+            Condition::PlayedFromDeckThisTurn => p.played_from_deck,
             Condition::OppWeakenedAtLeast { count } => {
                 if self.weak_guard.replace(true) {
                     return false;
@@ -643,6 +654,7 @@ impl State {
                 !Self::has_name(def, n) && !self.raid_base(id).is_some_and(|b| Self::has_name(self.cards[b as usize].def, n))
             })
             || (!f.any.is_empty() && !f.any.iter().any(|sub| self.matches(id, sub)))
+            || f.no_trigger.contains(&def.trigger.kind)
         {
             return false;
         }

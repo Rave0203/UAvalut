@@ -763,6 +763,14 @@ impl RuleAgent {
                     }
                 }
                 YesNoFor::May { .. } | YesNoFor::PayAp { .. } | YesNoFor::ReplaceLeave { .. } => Action::Yes,
+                // 身代わり（4レイドラム）は、守るキャラのほうが必要エナジーが大きいときだけ。
+                YesNoFor::SubstituteKo { card, sub } => {
+                    if s.cards[*card as usize].def.req > s.cards[*sub as usize].def.req {
+                        Action::Yes
+                    } else {
+                        Action::No
+                    }
+                }
                 YesNoFor::RaidToFront { .. } => {
                     if pl.front.len() < LINE_MAX {
                         Action::Yes

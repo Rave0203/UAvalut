@@ -104,12 +104,15 @@ Rust側の型は [src/card.rs](../src/card.rs)。知らない項目名がある�
 | `OPP_WEAKENED_AT_LEAST` | 相手のフロントLに、元々のBPより今のBPが低いキャラが `count` 枚以上ある |
 | `FIRST_ATTACK_THIS_TURN` | このターンで最初の自分のキャラのアタック（P21） |
 | `DECK_AT_MOST` | 自分の山札が `count` 枚以下 |
+| `OWN_CHARS_ALL` | 自分の場のキャラが全て `filter` に合う（P34） |
+| `SELF_RESTED_BY_OWN_EFFECT` | このターン中に、このキャラが自分の効果でアクティブからレストになった（P31） |
+| `PLAYED_FROM_DECK_THIS_TURN` | このターン中に、自分が山札からキャラを登場させるかレイドさせた（P32） |
 | `OPP_FIELD_HAS_COLOR` | 相手の場に `colors` のどれかの色のカードがある |
 | `REMOVED_AT_LEAST` | 自分のリムーブエリアのカードが `count` 枚以上。`trait` でその特徴のカードだけ、`distinct` なら異なるカード名の種類で数える |
 
 # 4. 処理（steps）
 
-どの処理にも `if` を付けられる（`FETCH` も）。`{"step": "shown", "reqSumMin": 4}` は「その処理で公開したカードの必要エナジーの合計が4以上の場合」（030）。`{"step": "look", "picked": 1}` は「id が look の処理で1枚以上選んだ場合」、`{"step": "look", "pickedMax": 0}` は「選ばなかった場合」、`{"step": "selfko", "done": true}` は「その処理を実行した場合」、`{"cond": {...}}` は3の条件を満たす場合。`{"step": "mill", "restAny": {...}}` は「その処理で場外などへ置いたカードに、絞り込みに合うものがある場合」。
+どの処理にも `if` を付けられる（`FETCH` も）。`{"step": "shown", "reqSumMin": 4}` は「その処理で公開したカードの必要エナジーの合計が4以上の場合」（030）。`{"step": "look", "picked": 1}` は「id が look の処理で1枚以上選んだ場合」、`{"step": "look", "pickedMax": 0}` は「選ばなかった場合」、`{"step": "selfko", "done": true}` は「その処理を実行した場合」、`{"cond": {...}}` は3の条件を満たす場合。`{"step": "mill", "restAny": {...}}` は「その処理で場外などへ置いたカードに、絞り込みに合うものがある場合」、`{"step": "look", "pickedAny": {...}}` は「その処理で選んだカードに、絞り込みに合うものがある場合」（徽章）。
 
 | `op` | 内容 |
 |---|---|
@@ -152,7 +155,7 @@ Rust側の型は [src/card.rs](../src/card.rs)。知らない項目名がある�
 
 | `kind` | 内容 |
 |---|---|
-| `NEXT_AP_DOWN` | 次に手札から使う `filter` に合うカードの消費APが `amount` 少ない（A26）。`raidOnly` なら手札からレイドするときだけ（P28） |
+| `NEXT_AP_DOWN` | 次に手札から使う `filter` に合うカードの消費APが `amount` 少ない（A26）。`raidOnly` なら手札からレイドするときだけ（P28）。`reqMaxPerTrashEvents` は、処理した時点の自分の場外のイベントこの枚数につき `filter` の `reqMax` を1上げる（P33） |
 | `NEXT_REQ_DOWN` | 次に手札から使う `filter` に合うカードの必要エナジーが `amount` 少ない |
 | `NO_AP_BY_EFFECT` | 自分のAPカードが効果でアクティブにならない |
 | `PROTECT_NAME` | 相手が効果で自分の `name` を選ぶとき、相手は手札を1枚場外に置かないと選べない（A31） |
@@ -172,9 +175,9 @@ Rust側の型は [src/card.rs](../src/card.rs)。知らない項目名がある�
 | `bpMaxUp` | 絞り込みのBPの上限を引き上げる。`cases` は条件を満たす中で一番大きい値、`perOwnName` は自分の場の `name` 1枚につき `amount`、`perStep` は前の処理 `step` で選んだ・置いた1枚につき `amount` |
 | `filter` | 下の絞り込み |
 
-`do` の動作: `ACTIVATE`（アクティブにする）、`REST`、`FREEZE`（次の1回アクティブにならない）、`KO`（退場）、`MOVE_LINE`（別のラインへ。満杯なら仕様メモ A1 の手順）、`BP`（このターン中BPを `amount` 増やす。`perStep` ならその処理で選んだ枚数を掛ける）、`GRANT`（このターン中 `static` の効果を与える）、`TO_DECK_TOP`（山札の上へ）、`FIRE_ON_PLAY`（そのキャラの【登場時】を発動する）、`TOP_TO_TRASH`（レイド状態のキャラの一番上だけを場外へ。A25）、`LOCK_MOVE`（効果を使った側の次のターン開始時まで移動できない）、`TO_HAND`（手札に戻す）、`SWAP_WITH_SOURCE`（効果を持つこのカードと位置を入れ替える。085）、`BP_UNTIL_NEXT_TURN`（効果を使った側の次のターン開始時まで BP を `amount` 増やす。087）、`TO_REMOVED`（リムーブエリアに置く）、`GRANT_UNTIL_NEXT_TURN`（効果を使った側の次のターン開始時まで `static` の効果を与える。P22）、`SILENCE_UNTIL_NEXT_TURN`（効果を使った側の次のターン開始時まで、元々の効果を全て失い、アタックもブロックもできない。P13）。`MOVE_LINE` だけの `ACT_ON` で2枚以上選んだときは、同時に移動する（Q2530）。
+`do` の動作: `ACTIVATE`（アクティブにする）、`REST`、`FREEZE`（次の1回アクティブにならない）、`KO`（退場）、`MOVE_LINE`（別のラインへ。満杯なら仕様メモ A1 の手順）、`BP`（このターン中BPを `amount` 増やす。`perStep` ならその処理で選んだ枚数を掛ける）、`GRANT`（このターン中 `static` の効果を与える）、`TO_DECK_TOP`（山札の上へ）、`FIRE_ON_PLAY`（そのキャラの【登場時】を発動する）、`TOP_TO_TRASH`（レイド状態のキャラの一番上だけを場外へ。A25）、`LOCK_MOVE`（効果を使った側の次のターン開始時まで移動できない）、`TO_HAND`（手札に戻す）、`SWAP_WITH_SOURCE`（効果を持つこのカードと位置を入れ替える。085）、`BP_UNTIL_NEXT_TURN`（効果を使った側の次のターン開始時まで BP を `amount` 増やす。087）、`TO_REMOVED`（リムーブエリアに置く）、`GRANT_UNTIL_NEXT_TURN`（効果を使った側の次のターン開始時まで `static` の効果を与える。P22）、`UNDER_TO_TRASH`（このキャラのレイド元のカードを1枚場外に置く）、`SILENCE_UNTIL_NEXT_TURN`（効果を使った側の次のターン開始時まで、元々の効果を全て失い、アタックもブロックもできない。P13）。`MOVE_LINE` だけの `ACT_ON` で2枚以上選んだときは、同時に移動する（Q2530）。
 
-`filter`（絞り込み）: `type`、`types`（どれかの種類）、`name`、`names`（どれかの名前）、`trait`（特徴）、`color`、`bpMin`、`bpMax`、`reqMin`、`reqMax`、`apEq`、`hasRaid`（【レイド】を持つ）、`raided`（レイド状態）、`keyword`（`STEP` など）、`notAttacked`（このターンまだアタックしていない）、`rested`（`false` ならアクティブのもの）、`genEq`（元々の発生エナジーがこの数）、`noTrait`（`true` なら特徴を持たないもの）、`nameOrBase`（その名前か、レイド元にその名前があるキャラ）、`any`（どれかの絞り込みに合う。〔〈A〉か〈B〉か［特徴：C］〕）、`reqMaxPerRemovedTrait`（`reqMax` を、リムーブエリアにあるこの特徴の異なるカード名1種類につき1上げる）。名前の比べ方では `aliases` も見る。`type: "EVENT"` は `alsoEvent` のカードにも合う。フィールドは `type` か `types` で `FIELD` を指定したときだけ選ばれる。
+`filter`（絞り込み）: `type`、`types`（どれかの種類）、`name`、`names`（どれかの名前）、`trait`（特徴）、`color`、`bpMin`、`bpMax`、`reqMin`、`reqMax`、`apEq`、`hasRaid`（【レイド】を持つ）、`raided`（レイド状態）、`keyword`（`STEP` など）、`notAttacked`（このターンまだアタックしていない）、`rested`（`false` ならアクティブのもの）、`genEq`（元々の発生エナジーがこの数）、`noTrait`（`true` なら特徴を持たないもの）、`nameOrBase`（その名前か、レイド元にその名前があるキャラ）、`noTrigger`（このトリガーの種類を持たないもの。`["SPECIAL", "FINAL"]` など）、`any`（どれかの絞り込みに合う。〔〈A〉か〈B〉か［特徴：C］〕）、`reqMaxPerRemovedTrait`（`reqMax` を、リムーブエリアにあるこの特徴の異なるカード名1種類につき1上げる）。名前の比べ方では `aliases` も見る。`type: "EVENT"` は `alsoEvent` のカードにも合う。フィールドは `type` か `types` で `FIELD` を指定したときだけ選ばれる。
 
 # 5. 常に働く効果（statics）
 
@@ -194,6 +197,9 @@ Rust側の型は [src/card.rs](../src/card.rs)。知らない項目名がある�
 | `ON_BATTLE_WIN_DRAW` | 「このキャラがアタックしてバトルに勝利した時、カードを `count` 枚引く。」（4ヨーコで与える） |
 | `CANNOT_ATTACK` | このキャラはアタックできない（3シモンは条件付きで使う） |
 | `RAID_HOST` | `names` の【レイド】を持つカードが、このキャラにもレイドできる（ロシウ。P24） |
+| `KO_SUBSTITUTE` | 自分の場の `filter` に合うキャラが相手の効果で退場する場合、代わりにこのキャラを退場させてもよい（4レイドラム。P29） |
+| `LEAVE_TO_HAND_BY_OPP` | 手札に戻す効果以外の相手の効果で場を離れる場合、代わりに手札に戻す（1ベアトリスで与える。P30） |
+| `SNIPE_BP_BELOW` | 【狙い撃ち】で、BPが `amount` 以上のキャラを指定できない（5レイドレム） |
 | `ON_ATTACK_DRAW` | 「【アタック時】カードを `count` 枚まで引く。」（030 で与える。いつも引く） |
 
 `scope` を付けた常に働く効果は、「選ばれない」（010）のほか、自分の場の `zones` にある `filter` に合うカード（このカードも含む。`excludeSelf` で除ける）に `statics` が働く（081）。この場合の `filter` には BP を使えない。
