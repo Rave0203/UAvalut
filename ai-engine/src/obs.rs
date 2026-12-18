@@ -119,10 +119,11 @@ fn select_code(p: &SelectFor) -> usize {
     match p {
         SelectFor::ActOn { .. } => 0,
         SelectFor::LookPick { .. } => 1,
-        SelectFor::Discard => 2,
+        SelectFor::Discard { .. } => 2,
         SelectFor::MassMove => 3,
         SelectFor::PlayFromHand { .. } => 4,
-        SelectFor::RaidTarget { .. } => 5,
+        // 手札からこのキャラにレイドさせる（1-056）も、レイド先を選ぶ場面と同じ番号にする（globals の枠を増やさないため）。
+        SelectFor::RaidTarget { .. } | SelectFor::RaidOntoSelf { .. } => 5,
         SelectFor::HandLimit => 6,
         SelectFor::ActivateDiscard { .. } => 7,
         SelectFor::LookOrder { .. } => 8,
@@ -308,6 +309,7 @@ pub fn observe(s: &State, player: u8) -> Observation {
                 YesNoFor::RaidToFront { .. } => 2.0,
                 YesNoFor::PayAp { .. } => 3.0,
                 YesNoFor::ReplaceLeave { .. } => 4.0,
+                YesNoFor::SubstituteKo { .. } => 5.0,
             };
         }
         Decision::Choice { n, purpose, .. } => {

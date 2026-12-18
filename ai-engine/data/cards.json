@@ -329,6 +329,7 @@
     {
       "no": "UA59BT/UPD-1-099", "name": "駿川 たづな", "type": "EVENT", "color": "GREEN",
       "req": 3, "ap": 1,
+      "reprints": ["UA59ST/UPD-1-099"],
       "abilities": [
         { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [ { "op": "ACTIVATE_AP", "min": 0, "max": 2 } ] }
       ],
@@ -364,11 +365,13 @@
     },
     {
       "no": "UA08BT/BLC-1-039", "name": "黒崎 一護", "type": "CHARACTER", "color": "PURPLE", "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "reprints": ["UA01DC/BLC-1-039", "UA08ST/BLC-1-039"],
       "abilities": [],
       "trigger": {"kind": "GET", "steps": [{"op": "ADD_THIS_TO_HAND"}]}
     },
     {
       "no": "EX07BT/BLC-2-052", "name": "阿散井 恋次", "type": "CHARACTER", "color": "PURPLE", "req": 1, "ap": 1, "bp": 2500, "gen": 1, "traits": ["護廷十三隊"],
+      "reprints": ["UA01DC/BLC-2-052"],
       "abilities": [
         {"id": "on_play", "when": {"event": "ON_PLAY"}, "steps": [{"op": "DRAW", "count": 1}, {"op": "DISCARD", "count": 1}]}
       ],
@@ -407,6 +410,7 @@
     },
     {
       "no": "EX15BT/BLC-4-059", "name": "卍解", "type": "EVENT", "color": "PURPLE", "req": 3, "ap": 1,
+      "reprints": ["UA01DC/BLC-1-066", "UA08BT/BLC-1-066", "UA08ST/BLC-1-066"],
       "abilities": [
         {"id": "event", "when": {"event": "EVENT_USE"}, "steps": [{"op": "ACTIVATE_AP", "min": 0, "max": 2}]}
       ],
@@ -437,6 +441,7 @@
     },
     {
       "no": "UA08BT/BLC-1-053", "name": "朽木 ルキア", "type": "CHARACTER", "color": "PURPLE", "req": 4, "ap": 1, "bp": 4000, "gen": 1, "raid": {"onto": "朽木 ルキア"}, "traits": ["護廷十三隊"],
+      "reprints": ["UA01DC/BLC-1-053"],
       "abilities": [
         {"id": "on_play", "raidOnly": true, "when": {"event": "ON_PLAY"}, "steps": [{"op": "DRAW", "count": 3}, {"op": "DISCARD", "count": 2}]},
         {"id": "act", "raidOnly": true, "when": {"event": "ACTIVATE_MAIN", "costs": [{"cost": "DISCARD", "count": 1}]}, "limit": {"oncePerTurn": true}, "steps": [{"op": "ACT_ON", "target": {"side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1}, "do": [{"act": "BP", "amount": 500}]}]}
@@ -445,6 +450,7 @@
     },
     {
       "no": "UA08BT/BLC-1-041", "name": "黒崎 一護", "type": "CHARACTER", "color": "PURPLE", "req": 5, "ap": 1, "bp": 4000, "gen": 1, "raid": {"onto": "黒崎 一護"},
+      "reprints": ["UA01DC/BLC-1-041"],
       "abilities": [
         {"id": "on_play", "raidOnly": true, "when": {"event": "ON_PLAY"}, "steps": [{"op": "MILL", "min": 2, "max": 2}, {"op": "TRASH_TO_REMOVED", "id": "rm", "min": 0}, {"op": "ACT_ON", "target": {"side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1}, "do": [{"act": "BP", "amount": -500, "perStep": "rm"}], "if": {"step": "rm", "picked": 1}}]}
       ],
@@ -559,11 +565,13 @@
     },
     {
       "no": "UA40BT/REZ-1-022", "name": "エミリア", "type": "CHARACTER", "color": "YELLOW", "req": 0, "ap": 1, "bp": 1500, "gen": 1, "traits": ["王選候補者"],
+      "reprints": ["UA40ST/REZ-1-022"],
       "abilities": [],
       "trigger": {"kind": "GET", "steps": [{"op": "ADD_THIS_TO_HAND"}]}
     },
     {
       "no": "UA40BT/REZ-1-001", "name": "パック", "type": "CHARACTER", "color": "YELLOW", "req": 1, "ap": 1, "bp": 2000, "gen": 1, "alsoEvent": true,
+      "reprints": ["UA40ST/REZ-1-001"],
       "abilities": [
         {"id": "impact_nullify", "when": {"event": "CONTINUOUS"}, "statics": [{"kind": "KEYWORD", "keyword": "IMPACT_NULLIFY"}]}
       ],
@@ -631,6 +639,7 @@
     },
     {
       "no": "UA40BT/REZ-1-033", "name": "精霊術師", "type": "EVENT", "color": "YELLOW", "req": 4, "ap": 1,
+      "reprints": ["UA40ST/REZ-1-033"],
       "abilities": [
         {"id": "event", "when": {"event": "EVENT_USE"}, "steps": [{"op": "ACT_ON", "target": {"side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "filter": {"bpMax": 5000}}, "do": [{"act": "REST"}], "insteadIf": {"cond": {"type": "OWN_FIELD_HAS_NAME", "name": "エミリア"}, "do": [{"act": "KO"}]}}, {"op": "LOOK_TOP", "count": 1, "pick": {"min": 0, "max": 1, "filter": {}, "to": "TRASH"}, "rest": "TOP", "if": {"cond": {"type": "ALL", "of": [{"type": "OWN_FIELD_HAS_NAME", "name": "エミリア"}, {"type": "OWN_FIELD_HAS_NAME", "name": "パック"}]}}}]}
       ],
@@ -638,6 +647,7 @@
     },
     {
       "no": "UA40BT/REZ-1-029", "name": "E・M・T", "type": "EVENT", "color": "YELLOW", "req": 3, "ap": 1,
+      "reprints": ["UA40ST/REZ-1-029"],
       "abilities": [
         {"id": "event", "when": {"event": "EVENT_USE"}, "steps": [{"op": "ACTIVATE_AP", "min": 0, "max": 2}]}
       ],
@@ -796,6 +806,7 @@
     },
     {
       "no": "UA42BT/MGS-1-064", "name": "何でもは知らないわよ、知ってることだけ", "type": "EVENT", "color": "PURPLE", "req": 3, "ap": 1,
+      "reprints": ["UA42ST/MGS-1-064"],
       "abilities": [
         {"id": "event", "when": {"event": "EVENT_USE"}, "steps": [{"op": "ACTIVATE_AP", "min": 0, "max": 2}]}
       ],
@@ -811,6 +822,7 @@
     },
     {
       "no": "UA42BT/MGS-1-055", "name": "羽川 翼", "type": "CHARACTER", "color": "PURPLE", "req": 1, "ap": 1, "bp": 2000, "gen": 1,
+      "reprints": ["UA42ST/MGS-1-055"],
       "abilities": [
         {"id": "on_play", "when": {"event": "ON_PLAY"}, "steps": [{"op": "LOOK_TOP", "count": 1, "pick": {"min": 0, "max": 1, "filter": {}, "to": "TOP"}}]}
       ],
@@ -832,6 +844,7 @@
     },
     {
       "no": "UA42BT/MGS-1-054", "name": "羽川 翼", "type": "CHARACTER", "color": "PURPLE", "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "reprints": ["UA42ST/MGS-1-054"],
       "abilities": [
         {"id": "on_play", "when": {"event": "ON_PLAY"}, "steps": [{"op": "LOOK_TOP", "count": 1, "pick": {"min": 0, "max": 1, "filter": {}, "to": "TOP"}}]}
       ],
@@ -839,6 +852,7 @@
     },
     {
       "no": "UA42BT/MGS-1-056", "name": "羽川 翼", "type": "CHARACTER", "color": "PURPLE", "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "reprints": ["UA42ST/MGS-1-056"],
       "abilities": [
         {"id": "impact_nullify", "when": {"event": "CONTINUOUS"}, "statics": [{"kind": "KEYWORD", "keyword": "IMPACT_NULLIFY"}]}
       ],

@@ -148,7 +148,7 @@ impl Search {
                 let mut v: Vec<Action> = Vec::new();
                 match purpose {
                     // 手札を場外に置く: 見えているカードを、種類ごとに1枚ずつ、要らなさそうな順に試す。
-                    SelectFor::Discard | SelectFor::DiscardRecord { .. } | SelectFor::ActivateDiscard { .. } => {
+                    SelectFor::Discard { .. } | SelectFor::DiscardRecord { .. } | SelectFor::ActivateDiscard { .. } => {
                         let mut kinds: Vec<CardId> = Vec::new();
                         for &c in &selects {
                             if self.known[c as usize] && !kinds.iter().any(|&k| no(k) == no(c)) {

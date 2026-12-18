@@ -1,0 +1,270 @@
+{
+  "schema": "ua-dsl/1",
+  "note": "グレンラガン 赤のカードプール（デッキ最適化用）。読みの案は docs/effects-spec-pools.md。",
+  "pools": {
+    "red_gurren": ["UA56BT/TTG-1-042", "UA56BT/TTG-1-043", "UA56BT/TTG-1-044", "UA56BT/TTG-1-045", "UA56BT/TTG-1-046", "UA56BT/TTG-1-047", "UA56BT/TTG-1-048", "UA56BT/TTG-1-049", "UA56BT/TTG-1-050", "UA56BT/TTG-1-051", "UA56BT/TTG-1-052", "UA56BT/TTG-1-053", "UA56BT/TTG-1-054", "UA56BT/TTG-1-055", "UA56BT/TTG-1-056", "UA56BT/TTG-1-057", "UA56BT/TTG-1-058", "UA56BT/TTG-1-059", "UA56BT/TTG-1-060", "UA56BT/TTG-1-061", "UA56BT/TTG-1-062", "UA56BT/TTG-1-063", "UA56BT/TTG-1-064", "UA56BT/TTG-1-065", "UA56BT/TTG-1-066", "UA56BT/TTG-1-067", "UA56BT/TTG-1-068", "UA56BT/TTG-1-069", "UA56BT/TTG-1-070", "UA56BT/TTG-1-071", "UA56BT/TTG-1-072", "UA56BT/TTG-1-073", "UA56BT/TTG-1-074", "UA56BT/TTG-1-075", "UA56BT/TTG-1-076", "UA56BT/TTG-1-077", "UA56BT/TTG-1-078", "UA56BT/TTG-1-079", "UA56BT/TTG-1-080", "UA56BT/TTG-1-081"]
+  },
+  "cards": [
+    {
+      "no": "UA56BT/TTG-1-043", "name": "カミナ", "type": "CHARACTER", "color": "RED",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "traits": ["大グレン団"],
+      "abilities": [
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-044", "name": "カミナ", "type": "CHARACTER", "color": "RED",
+      "req": 3, "ap": 1, "bp": 3500, "gen": 1,
+      "traits": ["大グレン団"],
+      "abilities": [
+        { "id": "bp", "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [{ "type": "MY_TURN" }, { "type": "OWN_FIELD_HAS_NAME", "name": "シモン", "includeUnder": true }] }, "statics": [{ "kind": "BP", "amount": 500 }] },
+        { "id": "unblocked", "when": { "event": "ON_UNBLOCKED" }, "steps": [{ "op": "MAY", "id": "look", "steps": [{ "op": "LOOK_TOP", "id": "look", "count": 7, "pick": { "min": 0, "max": 1, "filter": { "name": "グレン" }, "to": "HAND" }, "rest": "BOTTOM" }, { "op": "DISCARD", "count": 1, "if": { "step": "look", "picked": 1 } }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA56BT/TTG-1-047", "name": "キタン", "type": "CHARACTER", "color": "RED",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "traits": ["大グレン団"],
+      "abilities": [
+        { "id": "on_attack", "when": { "event": "ON_ATTACK" }, "condition": { "type": "FIRST_ATTACK_THIS_TURN" }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "BP", "amount": 1500 }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-048", "name": "キタン", "type": "CHARACTER", "color": "RED",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "traits": ["大グレン団"],
+      "abilities": [
+        { "id": "on_attack", "when": { "event": "ON_ATTACK" }, "condition": { "type": "FIRST_ATTACK_THIS_TURN" }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "BP_UNTIL_NEXT_TURN", "amount": 500 }, { "act": "GRANT_UNTIL_NEXT_TURN", "static": { "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" } }, { "act": "GRANT_UNTIL_NEXT_TURN", "static": { "kind": "KEYWORD", "keyword": "DOUBLE_BLOCK" } }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-049", "name": "ギミー＆ダリー", "type": "CHARACTER", "color": "RED",
+      "req": 1, "ap": 1, "bp": 1500, "gen": 2,
+      "traits": ["大グレン団"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "excludeSelf": true, "filter": { "reqMax": 1 } }, "do": [{ "act": "TO_HAND" }], "id": "back" }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "TO_HAND" }], "if": { "step": "back", "done": false } }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA56BT/TTG-1-050", "name": "キヨウ＆キノン＆キヤル", "type": "CHARACTER", "color": "RED",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 1,
+      "traits": ["大グレン団"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "condition": { "type": "OWN_FIELD_HAS_NAME", "name": "キタン", "includeUnder": true }, "steps": [{ "op": "DRAW", "count": 1 }] },
+        { "id": "act_active", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "DISCARD", "count": 1 }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }] }] },
+        { "id": "act_energy", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "GEN_ENERGY", "amount": 1 } }] }] },
+        { "id": "act_bp", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "DISCARD", "count": 1 }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "BP", "amount": 1000 }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA56BT/TTG-1-052", "name": "シモン", "type": "CHARACTER", "color": "RED",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "traits": ["大グレン団"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "MAY", "id": "dis", "steps": [{ "op": "DISCARD", "count": 1, "id": "d" }, { "op": "FETCH", "from": ["TRASH"], "filter": { "color": "RED", "reqMax": 2 }, "min": 0, "max": 1, "to": "HAND", "if": { "step": "d", "picked": 1 } }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-054", "name": "シモン", "type": "CHARACTER", "color": "RED",
+      "req": 2, "ap": 1, "bp": 2500, "gen": 1,
+      "traits": ["大グレン団"],
+      "abilities": [
+        { "id": "bp", "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [{ "type": "OWN_FIELD_HAS_NAME", "name": "ニア" }, { "type": "DECK_AT_MOST", "count": 20 }, { "type": "MY_TURN" }] }, "statics": [{ "kind": "BP", "amount": 1500 }] },
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [{ "type": "OWN_FIELD_HAS_NAME", "name": "ニア" }, { "type": "DECK_AT_MOST", "count": 20 }] }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }] },
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "MILL", "min": 0, "max": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA56BT/TTG-1-056", "name": "シモン", "type": "CHARACTER", "color": "RED",
+      "req": 3, "ap": 1, "bp": 4000, "gen": 1,
+      "traits": ["大グレン団"],
+      "abilities": [
+        { "id": "attack_only", "when": { "event": "CONTINUOUS" }, "condition": { "type": "NOT", "cond": { "type": "ALL", "of": [{ "type": "OWN_FIELD_HAS_NAME", "name": "ニア" }, { "type": "DECK_AT_MOST", "count": 20 }] } }, "statics": [{ "kind": "CANNOT_ATTACK" }] },
+        { "id": "attack_end", "when": { "event": "ON_ATTACK_END" }, "steps": [{ "op": "RAID_ONTO_SELF", "filter": { "color": "RED", "names": ["ラガン", "グレンラガン"] }, "bp": 1000 }] },
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-057", "name": "ダヤッカ", "type": "CHARACTER", "color": "RED",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "traits": ["大グレン団"],
+      "abilities": [
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }] },
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "excludeSelf": true }, "do": [{ "act": "GRANT_UNTIL_NEXT_TURN", "static": { "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" } }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA56BT/TTG-1-058", "name": "ニア", "type": "CHARACTER", "color": "RED",
+      "req": 0, "ap": 1, "bp": 500, "gen": 1,
+      "traits": ["大グレン団"],
+      "excludes": "カミナ",
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "excludeSelf": true }, "do": [{ "act": "BP", "amount": 1000 }], "id": "t" }, { "op": "ACT_ON", "target": { "fromStep": "t", "filter": { "nameOrBase": "シモン" } }, "do": [{ "act": "BP", "amount": 500 }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-059", "name": "ニア", "type": "CHARACTER", "color": "RED",
+      "req": 1, "ap": 1, "bp": 1000, "gen": 1,
+      "traits": ["大グレン団"],
+      "excludes": "カミナ",
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "filter": { "nameOrBase": "シモン" } }, "do": [{ "act": "BP", "amount": 1000 }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA56BT/TTG-1-060", "name": "ニア", "type": "CHARACTER", "color": "RED",
+      "req": 2, "ap": 1, "bp": 2000, "gen": 1,
+      "traits": ["大グレン団"],
+      "excludes": "カミナ",
+      "abilities": [
+        { "id": "gen", "when": { "event": "CONTINUOUS" }, "condition": { "type": "OWN_COUNT_AT_LEAST", "count": 1, "line": "FRONT", "filter": { "nameOrBase": "シモン" } }, "statics": [{ "kind": "GEN_ENERGY", "amount": 1 }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-061", "name": "ニア", "type": "CHARACTER", "color": "RED",
+      "req": 3, "ap": 2, "bp": 2000, "gen": 2,
+      "traits": ["大グレン団"],
+      "excludes": "カミナ",
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "CHOOSE", "maxIf": { "cond": { "type": "DECK_AT_MOST", "count": 20 }, "max": 2 }, "options": [{ "steps": [{ "op": "FETCH", "from": ["TRASH"], "filter": { "name": "シモン", "reqMax": 2 }, "min": 0, "max": 1, "to": "HAND" }] }, { "steps": [{ "op": "FETCH", "from": ["HAND"], "filter": { "name": "シモン", "color": "RED", "reqMax": 2 }, "min": 0, "max": 1, "to": "FIELD_ACTIVE" }] }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-062", "name": "ニア", "type": "CHARACTER", "color": "RED",
+      "req": 3, "ap": 1, "bp": 2500, "gen": 2,
+      "traits": ["大グレン団"],
+      "excludes": "カミナ",
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "filter": { "name": "シモン", "reqMax": 3 } }, "do": [{ "act": "FIRE_ON_PLAY" }] }] },
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "condition": { "type": "DECK_AT_MOST", "count": 20 }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "filter": { "nameOrBase": "シモン" } }, "do": [{ "act": "BP", "amount": 1000 }], "id": "t" }, { "op": "MAY", "id": "dis", "steps": [{ "op": "DISCARD", "count": 1, "id": "d" }, { "op": "ACT_ON", "target": { "fromStep": "t" }, "do": [{ "act": "ACTIVATE" }], "if": { "step": "d", "picked": 1 } }] }] }
+      ],
+      "trigger": { "kind": "COLOR", "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "bpMax": 2500 } }, "do": [{ "act": "KO" }] }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-063", "name": "ブータ", "type": "CHARACTER", "color": "RED",
+      "req": 0, "ap": 1, "bp": 1000, "gen": 1,
+      "traits": ["大グレン団"],
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "GEN_ENERGY", "amount": 1 } }, { "act": "GRANT", "static": { "kind": "KO_AT_MAIN_END" } }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA56BT/TTG-1-064", "name": "ヨーコ", "type": "CHARACTER", "color": "RED",
+      "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "traits": ["大グレン団"],
+      "abilities": [],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-065", "name": "ヨーコ", "type": "CHARACTER", "color": "RED",
+      "req": 1, "ap": 1, "bp": 2500, "gen": 1,
+      "traits": ["大グレン団"],
+      "abilities": [
+        { "id": "step", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "STEP" }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA56BT/TTG-1-067", "name": "ヨーコ", "type": "CHARACTER", "color": "RED",
+      "req": 4, "ap": 2, "bp": 3500, "gen": 1,
+      "traits": ["大グレン団"],
+      "entersActive": true,
+      "abilities": [
+        { "id": "unblockable", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "UNBLOCKABLE_BY", "filter": { "bpMin": 4000 } }] },
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "ON_BATTLE_WIN_DRAW", "count": 1 } }, { "act": "GRANT", "static": { "kind": "KEYWORD", "keyword": "SNIPE" } }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-069", "name": "リーロン", "type": "CHARACTER", "color": "RED",
+      "req": 0, "ap": 1, "bp": 1000, "gen": 1,
+      "traits": ["大グレン団"],
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }, { "cost": "KO_SELF" }] }, "steps": [{ "op": "FETCH", "from": ["TRASH"], "filter": { "trait": "ガンメン" }, "min": 1, "max": 1, "to": "HAND" }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA56BT/TTG-1-070", "name": "ロシウ", "type": "CHARACTER", "color": "RED",
+      "req": 1, "ap": 1, "bp": 2000, "gen": 1,
+      "traits": ["大グレン団"],
+      "abilities": [
+        { "id": "host", "when": { "event": "CONTINUOUS" }, "condition": { "type": "NOT", "cond": { "type": "OWN_FIELD_HAS_NAME", "name": "カミナ" } }, "statics": [{ "kind": "RAID_HOST", "names": ["グレン", "グレンラガン"] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-071", "name": "キングキタンDX", "type": "CHARACTER", "color": "RED",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "キタン" },
+      "traits": ["大グレン団", "ガンメン"],
+      "abilities": [
+        { "id": "nullify", "raidOnly": true, "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }] },
+        { "id": "on_attack", "raidOnly": true, "when": { "event": "ON_ATTACK" }, "condition": { "type": "FIRST_ATTACK_THIS_TURN" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "excludeSelf": true }, "do": [{ "act": "BP", "amount": 2000 }] }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-074", "name": "グレンラガン", "type": "CHARACTER", "color": "RED",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "シモン", "needsAll": ["ニア"], "flipOnto": ["ラガン", "グレン"] },
+      "traits": ["大グレン団", "ガンメン"],
+      "abilities": [
+        { "id": "impact", "raidOnly": true, "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT", "value": 1 }] },
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DRAW", "count": 1, "if": { "cond": { "type": "SELF_HAS_FACE_DOWN" } } }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "BP", "amount": 1000 }, { "act": "GRANT", "static": { "kind": "KEYWORD", "keyword": "DAMAGE", "value": 2 } }], "if": { "cond": { "type": "DECK_AT_MOST", "count": 20 } } }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "BP", "amount": 3000 }], "if": { "cond": { "type": "DECK_AT_MOST", "count": 5 } } }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-075", "name": "大グレン団ガンメン", "type": "CHARACTER", "color": "RED",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "traits": ["大グレン団", "ガンメン"],
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "OWN_FIELD_HAS_NAME", "name": "ニア" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "CHOOSE", "maxPerOwnTrait": "ガンメン", "options": [{ "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "BP", "amount": 1000 }] }] }, { "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT_UNTIL_NEXT_TURN", "static": { "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" } }] }] }, { "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT_UNTIL_NEXT_TURN", "static": { "kind": "KEYWORD", "keyword": "DOUBLE_BLOCK" } }] }] }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-077", "name": "ダイグレン", "type": "FIELD", "color": "RED",
+      "req": 4, "ap": 1, "gen": 2,
+      "traits": ["大グレン団", "ガンメン"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "FETCH", "from": ["TRASH"], "filter": { "trait": "ガンメン" }, "min": 0, "max": 1, "to": "HAND" }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA56BT/TTG-1-079", "name": "俺は俺だ！穴掘りシモンだ！！", "type": "EVENT", "color": "RED",
+      "req": 3, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "ACTIVATE_AP", "min": 0, "max": 2 }] }
+      ],
+      "trigger": { "kind": "FINAL", "steps": [{ "op": "DECK_TOP_TO_LIFE", "count": 1, "if": { "cond": { "type": "OWN_LIFE_AT_MOST", "count": 0 } } }] }
+    },
+    {
+      "no": "UA56BT/TTG-1-080", "name": "俺を誰だと思っていやがる!!", "type": "EVENT", "color": "RED",
+      "req": 3, "ap": 1,
+      "useCondition": { "type": "OWN_FIELD_HAS_NAME", "name": "カミナ", "includeUnder": true },
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "FETCH", "from": ["TRASH"], "filter": { "names": ["ラガン", "グレン", "グレンラガン"] }, "min": 0, "max": 1, "to": "HAND" }, { "op": "PLAYER_EFFECT", "effect": { "kind": "NEXT_AP_DOWN", "filter": { "names": ["ラガン", "グレン", "グレンラガン"] }, "amount": 1, "raidOnly": true } }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    }
+  ]
+}

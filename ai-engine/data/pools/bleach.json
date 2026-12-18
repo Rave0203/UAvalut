@@ -1,0 +1,524 @@
+{
+  "schema": "ua-dsl/1",
+  "note": "BLEACH 紫のカードプール（デッキ最適化用）。読みの案は docs/effects-spec-pools.md。",
+  "pools": {
+    "purple_bleach": ["EX07BT/BLC-2-050", "EX07BT/BLC-2-051", "EX07BT/BLC-2-052", "EX07BT/BLC-2-053", "EX07BT/BLC-2-054", "EX07BT/BLC-2-055", "EX07BT/BLC-2-056", "EX07BT/BLC-2-057", "EX07BT/BLC-2-058", "EX07BT/BLC-2-059", "EX07BT/BLC-2-060", "EX07BT/BLC-2-061", "EX15BT/BLC-4-046", "EX15BT/BLC-4-047", "EX15BT/BLC-4-048", "EX15BT/BLC-4-049", "EX15BT/BLC-4-050", "EX15BT/BLC-4-051", "EX15BT/BLC-4-052", "EX15BT/BLC-4-053", "EX15BT/BLC-4-054", "EX15BT/BLC-4-055", "EX15BT/BLC-4-056", "EX15BT/BLC-4-057", "EX15BT/BLC-4-058", "EX15BT/BLC-4-059", "UA01DC/BLC-1-034", "UA01DC/BLC-1-036", "UA01DC/BLC-1-037", "UA01DC/BLC-1-039", "UA01DC/BLC-1-040", "UA01DC/BLC-1-041", "UA01DC/BLC-1-049", "UA01DC/BLC-1-051", "UA01DC/BLC-1-053", "UA01DC/BLC-1-064", "UA01DC/BLC-1-066", "UA01DC/BLC-1-103", "UA01DC/BLC-1-104", "UA01DC/BLC-2-050", "UA01DC/BLC-2-052", "UA01DC/BLC-2-054", "UA01DC/BLC-4-082", "UA01DC/BLC-4-083", "UA04NC/BLC-3-004", "UA04NC/BLC-3-005", "UA04NC/BLC-3-006", "UA08BT/BLC-1-034", "UA08BT/BLC-1-035", "UA08BT/BLC-1-036", "UA08BT/BLC-1-037", "UA08BT/BLC-1-038", "UA08BT/BLC-1-039", "UA08BT/BLC-1-040", "UA08BT/BLC-1-041", "UA08BT/BLC-1-042", "UA08BT/BLC-1-043", "UA08BT/BLC-1-044", "UA08BT/BLC-1-045", "UA08BT/BLC-1-046", "UA08BT/BLC-1-047", "UA08BT/BLC-1-048", "UA08BT/BLC-1-049", "UA08BT/BLC-1-050", "UA08BT/BLC-1-051", "UA08BT/BLC-1-052", "UA08BT/BLC-1-053", "UA08BT/BLC-1-054", "UA08BT/BLC-1-055", "UA08BT/BLC-1-056", "UA08BT/BLC-1-057", "UA08BT/BLC-1-058", "UA08BT/BLC-1-059", "UA08BT/BLC-1-060", "UA08BT/BLC-1-061", "UA08BT/BLC-1-062", "UA08BT/BLC-1-063", "UA08BT/BLC-1-064", "UA08BT/BLC-1-065", "UA08BT/BLC-1-066", "UA08ST/BLC-1-034", "UA08ST/BLC-1-035", "UA08ST/BLC-1-037", "UA08ST/BLC-1-039", "UA08ST/BLC-1-042", "UA08ST/BLC-1-046", "UA08ST/BLC-1-062", "UA08ST/BLC-1-064", "UA08ST/BLC-1-066", "UA08ST/BLC-1-101", "UA08ST/BLC-1-102", "UA08ST/BLC-1-103", "UA08ST/BLC-1-104", "UA08ST/BLC-1-105", "UA08ST/BLC-1-106", "UA08ST/BLC-1-107", "UA08ST/BLC-1-108", "UA08ST/BLC-1-109"]
+  },
+  "cards": [
+    {
+      "no": "UA04NC/BLC-3-004", "name": "浦原 喜助", "type": "CHARACTER", "color": "PURPLE",
+      "req": 1, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "rested": false } }, "do": [{ "act": "REST" }], "id": "r" }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "GEN_ENERGY", "amount": 1 } }], "if": { "step": "r", "picked": 1 } }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA04NC/BLC-3-005", "name": "阿散井 恋次", "type": "CHARACTER", "color": "PURPLE",
+      "req": 5, "ap": 1, "bp": 4000, "gen": 1,
+      "traits": ["護廷十三隊"],
+      "abilities": [
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }] },
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "OPP_WEAKENED_AT_LEAST", "count": 1 }, "limit": { "oncePerTurnByName": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA04NC/BLC-3-006", "name": "朽木 白哉", "type": "CHARACTER", "color": "PURPLE",
+      "req": 1, "ap": 1, "bp": 2000, "gen": 1,
+      "traits": ["護廷十三隊"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "LOOK_TOP", "count": 3, "pick": { "min": 0, "max": 1, "filter": {}, "to": "TRASH" }, "rest": "TOP" }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA01DC/BLC-1-034", "name": "石田 雨竜", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "reprints": ["UA08BT/BLC-1-034", "UA08ST/BLC-1-034"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA01DC/BLC-1-036", "name": "井上 織姫", "type": "CHARACTER", "color": "PURPLE",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "reprints": ["UA08BT/BLC-1-036"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "MILL", "min": 2, "max": 2 }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA01DC/BLC-1-037", "name": "浦原 喜助", "type": "CHARACTER", "color": "PURPLE",
+      "req": 2, "ap": 1, "bp": 2500, "gen": 1,
+      "reprints": ["UA08BT/BLC-1-037", "UA08ST/BLC-1-037"],
+      "abilities": [
+        { "id": "gen", "when": { "event": "CONTINUOUS" }, "condition": { "type": "SELF_ACTIVE" }, "statics": [{ "kind": "GEN_ENERGY", "amount": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA08BT/BLC-1-040", "name": "黒崎 一護", "type": "CHARACTER", "color": "PURPLE",
+      "req": 1, "ap": 1, "bp": 2500, "gen": 1,
+      "reprints": ["UA01DC/BLC-1-040"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "LOOK_TOP", "count": 1, "pick": { "min": 0, "max": 1, "filter": {}, "to": "TRASH" }, "rest": "TOP" }] }
+      ],
+      "trigger": { "kind": "COLOR", "steps": [{ "op": "FETCH", "from": ["TRASH"], "filter": { "type": "CHARACTER", "color": "PURPLE", "reqMax": 2, "apEq": 1 }, "min": 1, "max": 1, "to": "FRONT_ACTIVE" }] }
+    },
+    {
+      "no": "UA01DC/BLC-1-049", "name": "朽木 白哉", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "traits": ["護廷十三隊"],
+      "reprints": ["UA08BT/BLC-1-049"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1 }, "do": [{ "act": "BP", "amount": -500 }] }] }
+      ],
+      "trigger": { "kind": "COLOR", "steps": [{ "op": "FETCH", "from": ["TRASH"], "filter": { "type": "CHARACTER", "color": "PURPLE", "reqMax": 2, "apEq": 1 }, "min": 1, "max": 1, "to": "FRONT_ACTIVE" }] }
+    },
+    {
+      "no": "UA01DC/BLC-1-051", "name": "朽木 ルキア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "traits": ["護廷十三隊"],
+      "reprints": ["UA08BT/BLC-1-051"],
+      "abilities": [
+        { "id": "on_ko", "when": { "event": "ON_KO" }, "steps": [{ "op": "MILL", "min": 2, "max": 2 }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA01DC/BLC-1-064", "name": "月牙天衝", "type": "EVENT", "color": "PURPLE",
+      "req": 4, "ap": 1,
+      "reprints": ["UA08BT/BLC-1-064", "UA08ST/BLC-1-064"],
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "bpMax": 3000 }, "bpMaxUp": { "cases": [{ "cond": { "type": "OWN_FIELD_HAS_NAME", "name": "黒崎 一護" }, "value": 5000 }] } }, "do": [{ "act": "KO" }] }] }
+      ],
+      "trigger": { "kind": "SPECIAL", "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1 }, "do": [{ "act": "KO" }] }] }
+    },
+    {
+      "no": "UA01DC/BLC-1-103", "name": "黒崎 一護", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "reprints": ["UA08ST/BLC-1-103"],
+      "abilities": [
+        { "id": "on_attack", "when": { "event": "ON_ATTACK" }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "BP", "amount": 1000 }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA01DC/BLC-1-104", "name": "黒崎 一護", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "黒崎 一護" },
+      "reprints": ["UA08ST/BLC-1-104"],
+      "abilities": [
+        { "id": "activate", "raidOnly": true, "when": { "event": "ACTIVATE_MAIN" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "TRASH_TO_REMOVED", "id": "rm", "min": 4, "max": 4 }, { "op": "GROUP", "if": { "step": "rm", "picked": 4 }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "KEYWORD", "keyword": "IMPACT", "value": 1 } }] }] }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    },
+    {
+      "no": "UA01DC/BLC-2-050", "name": "浦原 喜助", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 2500, "gen": 2,
+      "reprints": ["EX07BT/BLC-2-050"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "LOOK_TOP", "id": "look", "count": 5, "pick": { "min": 0, "max": 1, "filter": { "type": "CHARACTER", "noTrait": true, "hasRaid": false }, "to": "HAND" }, "rest": "BOTTOM" }, { "op": "DISCARD", "count": 1, "if": { "step": "look", "picked": 1 } }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA01DC/BLC-2-054", "name": "朽木 ルキア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "traits": ["護廷十三隊"],
+      "reprints": ["EX07BT/BLC-2-054"],
+      "abilities": [
+        { "id": "bp", "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [{ "type": "MY_TURN" }, { "type": "DISCARDED_BY_EFFECT_AT_LEAST", "count": 1 }] }, "statics": [{ "kind": "BP", "amount": 500 }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA08BT/BLC-1-035", "name": "井上 織姫", "type": "CHARACTER", "color": "PURPLE",
+      "req": 1, "ap": 1, "bp": 1500, "gen": 2,
+      "reprints": ["UA08ST/BLC-1-035"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "excludeSelf": true, "filter": { "reqMax": 1 } }, "do": [{ "act": "TO_HAND" }], "id": "back" }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "TO_HAND" }], "if": { "step": "back", "done": false } }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA08BT/BLC-1-038", "name": "浦原 喜助", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 2, "bp": 3500, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "MAY", "id": "mill", "steps": [{ "op": "MILL", "min": 3, "max": 3 }, { "op": "FETCH", "from": ["TRASH"], "filter": { "type": "CHARACTER", "color": "PURPLE" }, "min": 0, "max": 1, "to": "HAND" }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA08BT/BLC-1-042", "name": "茶渡 泰虎", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1000, "gen": 1,
+      "reprints": ["UA08ST/BLC-1-042"],
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "GEN_ENERGY", "amount": 1 } }, { "act": "GRANT", "static": { "kind": "KO_AT_MAIN_END" } }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA08BT/BLC-1-043", "name": "ネル・トゥ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA08BT/BLC-1-044", "name": "阿近", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "traits": ["護廷十三隊"],
+      "abilities": [
+        { "id": "req_down", "when": { "event": "CONTINUOUS", "zone": "HAND" }, "condition": { "type": "OPP_FIELD_HAS_COLOR", "colors": ["YELLOW", "GREEN"] }, "statics": [{ "kind": "REQ_DOWN", "amount": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA08BT/BLC-1-046", "name": "阿散井 恋次", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3500, "gen": 1,
+      "traits": ["護廷十三隊"],
+      "reprints": ["UA08ST/BLC-1-046"],
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "zone": "FRONT" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "MILL", "id": "m", "min": 1, "max": 1 }, { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "excludeSelf": true }, "do": [{ "act": "BP", "amount": 500 }], "if": { "step": "m", "picked": 1 } }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA08BT/BLC-1-048", "name": "朽木 白哉", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "traits": ["護廷十三隊"],
+      "abilities": [],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA08BT/BLC-1-050", "name": "朽木 白哉", "type": "CHARACTER", "color": "PURPLE",
+      "req": 5, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "朽木 白哉" },
+      "traits": ["護廷十三隊"],
+      "abilities": [
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [{ "op": "MAY", "id": "rm2", "steps": [{ "op": "TRASH_TO_REMOVED", "id": "rm", "min": 2, "max": 2 }, { "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "all": true }, "do": [{ "act": "BP", "amount": -1000 }], "if": { "step": "rm", "picked": 2 } }] }] },
+        { "id": "activate", "raidOnly": true, "when": { "event": "ACTIVATE_MAIN" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "TRASH_TO_REMOVED", "id": "rm", "min": 3, "max": 3 }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "KEYWORD", "keyword": "IMPACT", "value": 1 } }], "if": { "step": "rm", "picked": 3 } }] },
+        { "id": "on_attack", "raidOnly": true, "when": { "event": "ON_ATTACK" }, "steps": [{ "op": "MAY", "id": "rm1", "steps": [{ "op": "TRASH_TO_REMOVED", "id": "rm", "min": 1, "max": 1 }, { "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1 }, "do": [{ "act": "BP", "amount": -1000 }], "if": { "step": "rm", "picked": 1 } }] }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    },
+    {
+      "no": "UA08BT/BLC-1-052", "name": "朽木 ルキア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3500, "gen": 1,
+      "traits": ["護廷十三隊"],
+      "abilities": [
+        { "id": "on_attack", "when": { "event": "ON_ATTACK" }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA08BT/BLC-1-054", "name": "涅 マユリ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 1,
+      "traits": ["護廷十三隊"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "OPP_DISCARD", "count": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA08BT/BLC-1-055", "name": "砕蜂", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 3500, "gen": 1,
+      "traits": ["護廷十三隊"],
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "zone": "FRONT", "costs": [{ "cost": "PAY_AP", "amount": 1 }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1, "filter": { "bpMax": 3500 } }, "do": [], "id": "t" }, { "op": "DELAYED_KO_RETREAT", "fromStep": "t" }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA08BT/BLC-1-056", "name": "麒麟寺 天示郎", "type": "CHARACTER", "color": "PURPLE",
+      "req": 1, "ap": 1, "bp": 1500, "gen": 1,
+      "traits": ["零番隊"],
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }, { "cost": "KO_SELF" }] }, "steps": [{ "op": "FETCH", "from": ["TRASH"], "filter": { "type": "CHARACTER", "color": "PURPLE" }, "min": 1, "max": 1, "to": "HAND" }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA08BT/BLC-1-057", "name": "修多羅 千手丸", "type": "CHARACTER", "color": "PURPLE",
+      "req": 1, "ap": 1, "bp": 2500, "gen": 1,
+      "traits": ["零番隊"],
+      "abilities": [],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA08BT/BLC-1-058", "name": "二枚屋 王悦", "type": "CHARACTER", "color": "PURPLE",
+      "req": 2, "ap": 1, "bp": 2500, "gen": 1,
+      "traits": ["零番隊"],
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "excludeSelf": true }, "do": [{ "act": "BP", "amount": 1000 }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA08BT/BLC-1-059", "name": "曳舟 桐生", "type": "CHARACTER", "color": "PURPLE",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "traits": ["零番隊"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "excludeSelf": true }, "do": [{ "act": "BP", "amount": 1000 }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA08BT/BLC-1-060", "name": "兵主部 一兵衛", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 2500, "gen": 1,
+      "traits": ["零番隊"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "DECLARE_REVEAL", "count": 2, "optional": true, "rest": "TRASH" }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA08BT/BLC-1-061", "name": "霊王宮", "type": "FIELD", "color": "PURPLE",
+      "req": 2, "ap": 1, "gen": 1,
+      "entersActive": true,
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "steps": [{ "op": "LOOK_TOP", "id": "look", "count": 1, "pick": { "min": 0, "max": 1, "filter": { "trait": "零番隊" }, "to": "HAND" }, "rest": "KEEP" }, { "op": "LOOK_TOP", "count": 0, "pick": { "min": 0, "max": 1, "filter": {}, "to": "TRASH" }, "rest": "TOP" }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA08BT/BLC-1-062", "name": "おいしいパン", "type": "EVENT", "color": "PURPLE",
+      "req": 2, "ap": 1,
+      "reprints": ["UA08ST/BLC-1-062"],
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "BP", "amount": 1000 }] }, { "op": "ACTIVATE_AP", "min": 0, "max": 1 }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA08BT/BLC-1-063", "name": "技術開発局", "type": "EVENT", "color": "PURPLE",
+      "req": 2, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "LOOK_TOP", "count": 5, "pick": { "min": 1, "max": 1, "filter": {}, "to": "HAND" }, "rest": "KEEP" }, { "op": "LOOK_TOP", "count": 0, "pick": { "min": 1, "max": 1, "filter": {}, "to": "TRASH" }, "rest": "BOTTOM" }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA08BT/BLC-1-065", "name": "千本桜景厳", "type": "EVENT", "color": "PURPLE",
+      "req": 4, "ap": 2,
+      "abilities": [
+        { "id": "ap_cost", "when": { "event": "CONTINUOUS", "zone": "HAND" }, "condition": { "type": "OWN_FIELD_HAS_NAME", "name": "朽木 白哉" }, "statics": [{ "kind": "AP_COST", "amount": -1 }] },
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1 }, "do": [{ "act": "BP", "amount": -3000 }] }, { "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1 }, "do": [{ "act": "BP", "amount": -1000 }] }] }
+      ],
+      "trigger": { "kind": "SPECIAL", "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1 }, "do": [{ "act": "KO" }] }] }
+    },
+    {
+      "no": "UA08ST/BLC-1-101", "name": "井上 織姫", "type": "CHARACTER", "color": "PURPLE",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "abilities": [
+        { "id": "double_block", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "DOUBLE_BLOCK" }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA08ST/BLC-1-102", "name": "浦原 喜助", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "abilities": [],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA08ST/BLC-1-105", "name": "阿散井 恋次", "type": "CHARACTER", "color": "PURPLE",
+      "req": 5, "ap": 2, "bp": 4000, "gen": 1,
+      "traits": ["護廷十三隊"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1 }, "do": [{ "act": "BP", "amount": -3000 }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA08ST/BLC-1-106", "name": "朽木 ルキア", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 2, "bp": 4000, "gen": 1,
+      "traits": ["護廷十三隊"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "MAY", "id": "rm3", "steps": [{ "op": "TRASH_TO_REMOVED", "id": "rm", "min": 3, "max": 3 }, { "op": "DRAW", "count": 2, "if": { "step": "rm", "picked": 3 } }] }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA08ST/BLC-1-107", "name": "斑目 志乃＆行木 竜ノ介", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "traits": ["護廷十三隊"],
+      "abilities": [],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA08ST/BLC-1-108", "name": "一護の部屋", "type": "FIELD", "color": "PURPLE",
+      "req": 2, "ap": 1, "gen": 1,
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }, { "cost": "KO_SELF" }] }, "steps": [{ "op": "DRAW", "count": 2 }, { "op": "DISCARD", "count": 1 }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA08ST/BLC-1-109", "name": "空座町の死神代行", "type": "EVENT", "color": "PURPLE",
+      "req": 1, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "DRAW", "count": 2 }, { "op": "DISCARD", "count": 1 }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX07BT/BLC-2-051", "name": "黒崎 一護", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "abilities": [
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }] },
+        { "id": "damage", "when": { "event": "CONTINUOUS" }, "condition": { "type": "ANY", "of": [{ "type": "REMOVED_AT_LEAST", "count": 10 }, { "type": "REMOVED_AT_LEAST", "count": 2, "trait": "零番隊", "distinct": true }] }, "statics": [{ "kind": "KEYWORD", "keyword": "DAMAGE", "value": 2 }] },
+        { "id": "impact", "when": { "event": "CONTINUOUS" }, "condition": { "type": "REMOVED_AT_LEAST", "count": 4, "trait": "零番隊", "distinct": true }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT", "value": 1 }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "EX07BT/BLC-2-053", "name": "朽木 白哉", "type": "CHARACTER", "color": "PURPLE",
+      "req": 2, "ap": 1, "bp": 2500, "gen": 1,
+      "traits": ["護廷十三隊"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1 }, "do": [{ "act": "BP", "amount": -1000 }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "EX07BT/BLC-2-055", "name": "麒麟寺 天示郎", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "traits": ["零番隊"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "LOOK_TOP", "count": 1, "pick": { "min": 0, "max": 1, "filter": {}, "to": "TOP" }, "rest": "BOTTOM" }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "EX07BT/BLC-2-056", "name": "修多羅 千手丸", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "traits": ["零番隊"],
+      "abilities": [],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "EX07BT/BLC-2-057", "name": "修多羅 千手丸", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "修多羅 千手丸" },
+      "traits": ["零番隊"],
+      "abilities": [
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [{ "op": "HAND_TO_REMOVED", "id": "hr", "min": 0, "filter": { "trait": "零番隊" } }, { "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1, "filter": { "bpMax": 2500 }, "bpMaxUp": { "perStep": { "step": "hr", "amount": 1000 } } }, "do": [{ "act": "KO" }] }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    },
+    {
+      "no": "EX07BT/BLC-2-058", "name": "二枚屋 王悦", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 2000, "gen": 2,
+      "traits": ["零番隊"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "LOOK_TOP", "count": 1, "pick": { "min": 0, "max": 1, "filter": {}, "to": "TOP" }, "rest": "BOTTOM" }] },
+        { "id": "on_attack", "when": { "event": "ON_ATTACK" }, "steps": [{ "op": "MAY", "id": "rm", "steps": [{ "op": "HAND_TO_REMOVED", "id": "hr", "min": 1, "max": 1, "filter": { "trait": "零番隊" } }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "BP", "amount": 2000 }], "if": { "step": "hr", "picked": 1 } }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "EX07BT/BLC-2-059", "name": "曳舟 桐生", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "traits": ["零番隊"],
+      "abilities": [],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX07BT/BLC-2-060", "name": "兵主部 一兵衛", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "traits": ["零番隊"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "LOOK_TOP", "count": 4, "pick": { "min": 0, "max": 0, "filter": {} }, "rest": "TOP" }] },
+        { "id": "on_attack", "when": { "event": "ON_ATTACK" }, "steps": [{ "op": "DECLARE_REVEAL", "id": "dr", "optional": true }, { "op": "HAND_TO_REMOVED", "min": 1, "max": 1, "if": { "step": "dr", "picked": 1 } }] }
+      ],
+      "trigger": { "kind": "COLOR", "steps": [{ "op": "FETCH", "from": ["TRASH"], "filter": { "type": "CHARACTER", "color": "PURPLE", "reqMax": 2, "apEq": 1 }, "min": 1, "max": 1, "to": "FRONT_ACTIVE" }] }
+    },
+    {
+      "no": "EX07BT/BLC-2-061", "name": "娑闥迦羅骸刺絡辻", "type": "EVENT", "color": "PURPLE",
+      "req": 4, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "HAND_TO_REMOVED", "id": "hr", "min": 0, "max": 3, "filter": { "trait": "零番隊" } }, { "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "bpMax": 3000 }, "bpMaxUp": { "perStep": { "step": "hr", "amount": 1000 } } }, "do": [{ "act": "KO" }] }, { "op": "DRAW", "count": 1, "perStep": "hr" }] }
+      ],
+      "trigger": { "kind": "SPECIAL", "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1 }, "do": [{ "act": "KO" }] }] }
+    },
+    {
+      "no": "EX15BT/BLC-4-046", "name": "井上 織姫", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1000, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "filter": { "name": "黒崎 一護", "color": "PURPLE" } }, "do": [{ "act": "BP", "amount": 1500 }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "EX15BT/BLC-4-047", "name": "コン", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 500, "gen": 1,
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }, { "cost": "KO_SELF" }] }, "steps": [{ "op": "FETCH", "from": ["TRASH"], "filter": { "name": "黒崎 一護", "color": "PURPLE", "reqMax": 0 }, "min": 0, "max": 1, "to": "FIELD_REST" }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX15BT/BLC-4-051", "name": "朽木 白哉", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 2000, "gen": 2,
+      "traits": ["護廷十三隊"],
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "SELF_PLAYED_THIS_TURN" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "CHOOSE", "options": [{ "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 }] }, { "steps": [{ "op": "DRAW", "count": 1, "if": { "cond": { "type": "OPP_WEAKENED_AT_LEAST", "count": 1 } } }] }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX15BT/BLC-4-052", "name": "朽木 白哉", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "traits": ["護廷十三隊"],
+      "abilities": [
+        { "id": "bp", "when": { "event": "CONTINUOUS" }, "condition": { "type": "OPP_WEAKENED_AT_LEAST", "count": 1 }, "statics": [{ "kind": "BP", "amount": 1500 }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX15BT/BLC-4-053", "name": "朽木 白哉", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "朽木 白哉" },
+      "traits": ["護廷十三隊"],
+      "abilities": [
+        { "id": "battle_win", "raidOnly": true, "when": { "event": "ON_BATTLE_WIN" }, "limit": { "oncePerTurnByName": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }] }] },
+        { "id": "damage", "raidOnly": true, "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [{ "type": "MY_TURN" }, { "type": "OPP_WEAKENED_AT_LEAST", "count": 3 }] }, "statics": [{ "kind": "KEYWORD", "keyword": "DAMAGE", "value": 2 }] },
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1 }, "do": [{ "act": "BP", "amount": -1000 }] }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    },
+    {
+      "no": "EX15BT/BLC-4-055", "name": "兵主部 一兵衛", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "traits": ["零番隊"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "MAY", "id": "rm", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "excludeSelf": true }, "do": [{ "act": "TO_REMOVED" }], "id": "out" }, { "op": "CHOOSE", "options": [{ "steps": [{ "op": "PLAYER_EFFECT", "effect": { "kind": "NEXT_AP_DOWN", "filter": { "any": [{ "trait": "零番隊" }, { "name": "霊王宮" }] }, "amount": 1 } }] }, { "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 2, "excludeSelf": true, "filter": { "trait": "零番隊" } }, "do": [{ "act": "BP", "amount": 2000 }] }] }] }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "EX15BT/BLC-4-056", "name": "兵主部 一兵衛", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 2, "bp": 4000, "gen": 1,
+      "traits": ["零番隊"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "MAY", "id": "rm", "steps": [{ "op": "HAND_TO_REMOVED", "id": "hr", "min": 1, "max": 1, "filter": { "trait": "零番隊" } }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }], "if": { "step": "hr", "picked": 1 } }] }] },
+        { "id": "on_ko", "when": { "event": "ON_KO" }, "steps": [{ "op": "THIS_TO_REMOVED" }, { "op": "FETCH", "from": ["HAND"], "filter": { "color": "PURPLE", "apEq": 1, "reqMax": 0, "reqMaxPerRemovedTrait": "零番隊", "any": [{ "name": "黒崎 一護", "type": "CHARACTER" }, { "name": "霊王宮" }, { "trait": "零番隊", "type": "CHARACTER" }] }, "min": 0, "max": 1, "to": "FIELD_REST" }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "EX15BT/BLC-4-057", "name": "“真打”『しら筆一文字』", "type": "EVENT", "color": "PURPLE",
+      "req": 4, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1 }, "do": [{ "act": "SILENCE_UNTIL_NEXT_TURN" }] }, { "op": "GROUP", "if": { "cond": { "type": "ANY", "of": [{ "type": "OWN_FIELD_HAS_NAME", "name": "兵主部 一兵衛" }, { "type": "REMOVED_HAS_NAME", "name": "兵主部 一兵衛" }] } }, "steps": [{ "op": "DRAW", "count": 2 }, { "op": "HAND_TO_REMOVED", "min": 1, "max": 1 }] }] }
+      ],
+      "trigger": { "kind": "SPECIAL", "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1 }, "do": [{ "act": "KO" }] }] }
+    }
+  ]
+}
