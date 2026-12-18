@@ -10,6 +10,8 @@ use crate::card::{Card, CardFile};
 pub struct CardDb {
     pub cards: Vec<Card>,
     by_no: HashMap<String, usize>,
+    /// カードプール（作品×色）の名前と、そのカード番号すべて。
+    pub pools: std::collections::BTreeMap<String, Vec<String>>,
 }
 
 impl CardDb {
@@ -24,10 +26,29 @@ static DB: OnceLock<CardDb> = OnceLock::new();
 /// `data/cards.json` を読み込む（2回目以降は読み込み済みのものを返す）。
 pub fn card_db() -> &'static CardDb {
     DB.get_or_init(|| {
-        let file: CardFile = crate::load_json(&crate::engine_dir().join("data/cards.json"))
-            .unwrap_or_else(|e| panic!("{e}"));
-        let by_no = file.cards.iter().enumerate().map(|(i, c)| (c.no.clone(), i)).collect();
-        CardDb { cards: file.cards, by_no }
+        let mut cards = Vec::new();
+        let mut pools = std::collections::BTreeMap::new();
+        for path in crate::card::card_files() {
+            let file: CardFile = crate::load_json(&path).unwrap_or_else(|e| panic!("{e}"));
+            cards.extend(file.cards);
+            pools.extend(file.pools);
+        }
+        let mut file = CardFile { schema: String::new(), note: None, pools, cards };
+        let mut by_no = HashMap::new();
+        for (i, c) in file.cards.iter_mut().enumerate() {
+            // 「選ばれない」だけの範囲の効果（010）は別に見るので数えない。
+            c.has_scoped_statics = c.abilities.iter().any(|a| {
+                a.scope.is_some() && a.statics.iter().any(|s| !matches!(s, crate::card::Static::Untargetable { .. }))
+            });
+            c.has_gen_in_front =
+                c.abilities.iter().flat_map(|a| &a.statics).any(|s| matches!(s, crate::card::Static::GenInFront));
+            by_no.insert(c.no.clone(), i);
+            // 再録カードの番号でも同じカードを探せるようにする。
+            for r in &c.reprints {
+                by_no.insert(r.clone(), i);
+            }
+        }
+        CardDb { cards: file.cards, by_no, pools: file.pools }
     })
 }
 

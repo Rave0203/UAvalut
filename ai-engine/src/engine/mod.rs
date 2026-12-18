@@ -74,6 +74,15 @@ pub struct Inst {
     /// 山札にあるカードで、相手もその位置を知っているか。場や場外など、両者に見える場所から山札に置いたカード。
     /// 山札を混ぜると忘れる。学習用の観測は、相手のカードのうちこれだけを見せる。
     pub public_in_deck: bool,
+    /// 次の（この番号のプレイヤーの）ターン開始時まで続くBPの増減（087）。
+    pub bp_long: i32,
+    pub bp_long_until: u8,
+    /// 手札から場外に置かれたとき、どのプレイヤーの何色のカードの効果だったか（016）。効果でなければ None。
+    pub discarded_by: Option<(u8, Color)>,
+    /// 場を離れる直前のレイド元（081）。
+    pub left_raid_base: Option<CardId>,
+    /// 最後に場に登場した（レイドも含む）通算のターン数。
+    pub played_turn: u32,
 }
 
 /// 手札から使ったカードの記録（直前に使ったカードの判定用）。
@@ -124,6 +133,10 @@ pub struct Player {
     pub deck_to_hand_by: Vec<&'static Card>,
     /// data/decks.json のどのデッキか（同じ50枚のデッキがあれば、その名前）。NPCがデッキごとの考え方を選ぶのに使う。
     pub deck_key: Option<&'static str>,
+    /// このターン中に、自分の効果で自分の手札から場外に置いた枚数（コストも含む）。
+    pub discarded_by_effect: u8,
+    /// このターンのメインフェイズ終了時に、手札を全て場外に置く効果（効果を出したカードの色）。
+    pub main_end_discards: Vec<Color>,
 }
 
 /// 【レイド】トリガーの使い方。
@@ -174,7 +187,8 @@ pub enum SelectFor {
     LookPick { ctx: usize, id: Option<&'static str>, to: Dest, rest: crate::card::RestTo },
     /// 山札の上に戻すカードの順番（選んだ順に置き、最後に選んだカードが一番上）。
     LookOrder { ctx: usize },
-    Discard,
+    /// 手札を場外に置く。`by` は効果を使ったプレイヤーとカードの色（相手に置かせるときは相手の番号）。
+    Discard { by: Option<(u8, Color)> },
     /// 手札や場外から選ぶ（FETCH）。
     Fetch { ctx: usize, id: Option<&'static str>, to: Dest },
     /// 手札を山札の上に置く。
@@ -361,6 +375,8 @@ pub(crate) enum Task {
     TrashFromStack { card: CardId },
     TrashIfRevealed { card: CardId },
     FireEndOfAttack,
+    /// メインフェイズ終了時の処理（手札を全て場外に置く、退場させる）。
+    MainEnd,
     /// 場外に置いた手札の分だけ、相手のキャラを選んだ代わりの支払い（A31）。
     ProtectCost { player: u8, n: u8 },
     // ゲームの流れ（ここに来たら、発動した効果を先に処理する）
@@ -396,6 +412,7 @@ impl Task {
                 | Task::TrashFromStack { .. }
                 | Task::TrashIfRevealed { .. }
                 | Task::FireEndOfAttack
+                | Task::MainEnd
                 | Task::ProtectCost { .. }
         )
     }
@@ -443,6 +460,10 @@ pub struct State {
     pub(crate) once_by_name: Vec<(u8, &'static str, &'static str)>,
     /// 【ターン1】を使った効果（カード、効果の id）。
     pub(crate) once_per_card: Vec<(CardId, &'static str)>,
+    /// この試合のカードに、自分の場のほかのカードにも及ぶ常に働く効果（081）があるか。無ければその確認を省く（速さのため）。
+    pub(crate) scoped_in_game: bool,
+    /// この試合のカードに、フロントLでもエナジーを発生させうるものがあるか。
+    pub(crate) front_gen_in_game: bool,
 }
 
 impl State {
@@ -467,6 +488,8 @@ impl State {
             ctxs: Vec::new(),
             once_by_name: Vec::new(),
             once_per_card: Vec::new(),
+            scoped_in_game: false,
+            front_gen_in_game: false,
         }
     }
 
@@ -474,6 +497,8 @@ impl State {
     pub fn add_card(&mut self, no: &str, owner: u8, area: Area) -> CardId {
         let def = self.db.get(no).unwrap_or_else(|| panic!("カード {no} が cards.json にありません"));
         let id = self.cards.len() as CardId;
+        self.scoped_in_game |= def.has_scoped_statics;
+        self.front_gen_in_game |= def.has_scoped_statics || def.has_gen_in_front;
         self.cards.push(Inst {
             def,
             owner,
@@ -489,6 +514,11 @@ impl State {
             left_with_face_down: false,
             known_in_deck: false,
             public_in_deck: false,
+            bp_long: 0,
+            bp_long_until: 0,
+            discarded_by: None,
+            left_raid_base: None,
+            played_turn: 0,
         });
         self.put(id, area);
         self.cards[id as usize].known_in_deck = false;

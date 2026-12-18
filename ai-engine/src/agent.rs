@@ -1465,7 +1465,7 @@ impl RuleAgent {
                 }
                 take(by(&|c| keep_value(s, c)))
             }
-            SelectFor::Discard
+            SelectFor::Discard { .. }
             | SelectFor::HandLimit
             | SelectFor::ActivateDiscard { .. }
             | SelectFor::HandToTop { .. }

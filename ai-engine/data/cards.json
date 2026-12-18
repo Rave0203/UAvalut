@@ -329,6 +329,7 @@
     {
       "no": "UA59BT/UPD-1-099", "name": "駿川 たづな", "type": "EVENT", "color": "GREEN",
       "req": 3, "ap": 1,
+      "reprints": ["UA59ST/UPD-1-099"],
       "abilities": [
         { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [ { "op": "ACTIVATE_AP", "min": 0, "max": 2 } ] }
       ],

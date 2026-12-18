@@ -11,7 +11,23 @@ use serde::{Deserialize, Serialize};
 pub struct CardFile {
     pub schema: String,
     pub note: Option<String>,
+    /// カードプール（作品×色）ごとのカード番号すべて（data/pools/ のファイルだけが持つ）。
+    #[serde(default)]
+    pub pools: std::collections::BTreeMap<String, Vec<String>>,
     pub cards: Vec<Card>,
+}
+
+/// カードデータのファイル: デッキのカードの data/cards.json と、カードプールの残りの data/pools/*.json（名前の順）。
+pub fn card_files() -> Vec<std::path::PathBuf> {
+    let dir = crate::engine_dir().join("data");
+    let mut files = vec![dir.join("cards.json")];
+    if let Ok(rd) = std::fs::read_dir(dir.join("pools")) {
+        let mut pools: Vec<_> =
+            rd.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
+        pools.sort();
+        files.extend(pools);
+    }
+    files
 }
 
 /// カード1枚。
@@ -42,8 +58,17 @@ pub struct Card {
     #[serde(default)]
     pub traits: Vec<String>,
     pub use_condition: Option<Condition>,
+    /// 同じ効果の再録カードの番号（UA59ST/UPD-1-099 など）。デッキではどちらの番号でも使える。
+    #[serde(default)]
+    pub reprints: Vec<String>,
     pub abilities: Vec<Ability>,
     pub trigger: Trigger,
+    /// 自分の場のほかのカードにも及ぶ「常に働く効果」（scope 付き）を持つか。読み込んだあとに db.rs が決める。
+    #[serde(skip)]
+    pub has_scoped_statics: bool,
+    /// 自分の効果で「フロントLでもエナジーを発生させる」を持ちうるか。読み込んだあとに db.rs が決める。
+    #[serde(skip)]
+    pub has_gen_in_front: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -123,6 +148,8 @@ pub struct When {
     pub costs: Vec<Cost>,
     /// CONTINUOUS が働く場所（HAND なら手札にある間）。
     pub zone: Option<Zone>,
+    /// ON_DISCARDED_FROM_HAND で、自分のこの色のカードの効果で場外に置かれたときだけ（016 ハルウララ）。
+    pub by_color: Option<Color>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -143,6 +170,10 @@ pub enum Event {
     OnBattleWin,
     /// このキャラのアタック終了時（A24）。
     OnAttackEnd,
+    /// 【ブロック時】。
+    OnBlock,
+    /// このカードが手札から場外に置かれた時（017 ハルウララ）。
+    OnDiscardedFromHand,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -237,6 +268,26 @@ pub enum Condition {
     #[serde(rename_all = "camelCase")]
     LastUsedFromHand { name: String, req_min: Option<u8> },
     UsedJustBeforeThis { name: String },
+    /// 自分の手札が `count` 枚以下。
+    HandAtMost { count: u8 },
+    /// 自分の手札の枚数が相手より `by` 枚以上少ない。
+    HandFewerThanOpp { by: u8 },
+    /// このターン中に、自分の効果で自分の手札を `count` 枚以上場外に置いている（コストも含む。Q709・Q1032）。
+    DiscardedByEffectAtLeast { count: u8 },
+    /// 自分のエナジーが `count` 以上（`color` を省くと色を問わない合計）。
+    EnergyAtLeast { count: u8, color: Option<Color> },
+    /// 自分の場（`line` を省くと両方のライン）で `filter` に合うキャラが `count` 枚以上。`excludeSelf` ならこのカードを数えない。
+    #[serde(rename_all = "camelCase")]
+    OwnCountAtLeast {
+        count: u8,
+        line: Option<Line>,
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        exclude_self: bool,
+    },
+    /// このキャラはこのターンに登場した（レイドも含む）。
+    SelfPlayedThisTurn,
 }
 
 /// 処理の実行条件（`if`）。
@@ -254,6 +305,9 @@ pub struct StepIf {
     /// その処理で選ばれなかった（場外などへ置いた）カードに、これに合うものがある。
     #[serde(rename = "restAny")]
     pub rest_any: Option<Filter>,
+    /// その処理で選んだ・公開したカードの必要エナジーの合計が、この数以上（030）。
+    #[serde(rename = "reqSumMin")]
+    pub req_sum_min: Option<u32>,
 }
 
 /// 処理1つ。
@@ -269,6 +323,11 @@ pub enum Step {
         /// 場外に置いたカードを、あとの処理で使うための名前。
         id: Option<String>,
         count: u8,
+        /// 「1～2枚」のように枚数を選べるときの下限（省くと count 枚ちょうど）。
+        min: Option<u8>,
+        /// 手札が count 枚に足りなければ1枚も置かない（「2枚場外に置いてもよい。そうした場合」）。
+        #[serde(default)]
+        exact: bool,
         /// 手札のうち、これに合うカードだけを置ける。
         filter: Option<Filter>,
         #[serde(rename = "if")]
@@ -352,6 +411,8 @@ pub enum Step {
         /// この処理で場外に置いたカードの中からだけ選ぶ。
         #[serde(rename = "fromStep")]
         from_step: Option<String>,
+        #[serde(rename = "if")]
+        when: Option<StepIf>,
     },
     /// APを払ってもよい。払ったら steps を行う。
     MayPayAp { id: String, amount: u8, steps: Vec<Step> },
@@ -381,6 +442,14 @@ pub enum Step {
     /// このキャラをフロントLにレストで登場させ、その処理で場外に置いたカードを裏向きで下に置く（3スバル）。
     #[serde(rename_all = "camelCase")]
     ReenterWithFaceDown { from_step: String },
+    /// 山札の上から count 枚を公開し、山札の下に置く（030。合計は `if.reqSumMin` で見る）。
+    RevealTopToBottom { id: Option<String>, count: u8 },
+    /// 場外にあるこのカードを、自分の `line`（省くとラインを選ぶ）に `state` で登場させる（017）。
+    PlayThis { line: Option<Line>, state: CardState },
+    /// 場外にあるこのカードを、山札の上に置く（102）。
+    ThisToDeckTop,
+    /// このキャラのレイド元（場を離れる直前に一番下にあった表向きのカード）が場外にあれば、自分の場に `state` で登場させる（081）。
+    PlayRaidBase { state: CardState },
 }
 
 fn one() -> u8 {
@@ -442,6 +511,8 @@ pub enum Dest {
     FieldRest,
     /// 自分の場（ラインを選ぶ）にアクティブで登場。
     FieldActive,
+    /// 自分の場（ラインを選ぶ）にアクティブで登場させるか、レイドさせる（097）。
+    FieldActiveOrRaid,
 }
 
 /// このターン中、プレイヤーが得る効果。
@@ -458,6 +529,8 @@ pub enum PlayerEffect {
     ProtectName { name: String },
     /// このターン、合計 count 回までしかアタックできない。
     AttackLimit { count: u8 },
+    /// このターンのメインフェイズ終了時、自分の手札を全て場外に置く（026）。
+    DiscardHandAtMainEnd,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -571,6 +644,10 @@ pub struct Filter {
     pub req_min: Option<u8>,
     /// このターンまだアタックしていない。
     pub not_attacked: Option<bool>,
+    /// レスト状態か（false ならアクティブ）。
+    pub rested: Option<bool>,
+    /// 元々の発生エナジー（印刷された数）がこの値（081）。
+    pub gen_eq: Option<u8>,
 }
 
 /// ACT_ON で対象に行う動作。
@@ -596,6 +673,12 @@ pub enum Act {
     TopToTrash,
     /// 次の（効果を使った側の）自分のターン開始時まで移動できない。
     LockMove,
+    /// 手札に戻す。
+    ToHand,
+    /// このカード（効果の持ち主）と位置を入れ替える（085）。
+    SwapWithSource,
+    /// 次の（効果を使った側の）自分のターン開始時まで、BPを amount 増やす（087）。
+    BpUntilNextTurn { amount: i32 },
     Grant {
         #[serde(rename = "static")]
         effect: Static,
@@ -637,6 +720,12 @@ pub enum Static {
     BpPerRaid { amount: i32 },
     /// BP500以上のこのキャラが場を離れる場合、代わりに下の裏向きのカードを1枚場外に置いてもよい。
     LeaveReplaceFaceDown,
+    /// 「メインフェイズ終了時、このキャラを退場させる。」（028・076）。
+    KoAtMainEnd,
+    /// このキャラはフロントLでもエナジーを発生させる（080・081）。
+    GenInFront,
+    /// 「【アタック時】カードを count 枚まで引く。」（030 で与える）。
+    OnAttackDraw { count: u8 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -650,6 +739,8 @@ pub enum Keyword {
     Snipe,
     /// エナジーLからアタックできる。
     AttackFromEnergy,
+    /// 【2回アタック】（このターン初めてアタックした時、アクティブにする。Q79）。
+    DoubleAttack,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

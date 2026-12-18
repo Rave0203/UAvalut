@@ -19,6 +19,8 @@
 |---|---|
 | [docs/effects-spec.md](docs/effects-spec.md) | ウマ娘2デッキ29種の効果と共通ルールの読み方。合意済みで、エンジンはこれを正解として作る |
 | [docs/effects-spec-6decks.md](docs/effects-spec-6decks.md) | 追加6デッキ84種の効果と、追加の共通ルール（A16〜A31）の読み方。案の段階 |
+| [docs/effects-spec-pools.md](docs/effects-spec-pools.md) | デッキリストの最適化に使う、カードプール（作品×色）のデッキ外のカードの読み方と、追加の共通ルール（P1〜）。案の段階 |
+| [data/pools/](data/pools/) | カードプールのデッキ外のカード（作品ごとのファイル。今はウマ娘 黄・緑） |
 | [docs/rules.md](docs/rules.md) | ターンの流れ、バトル、トリガーなどの基本ルール。公式Q&Aの番号つき |
 | [docs/dsl.md](docs/dsl.md) | cards.json の書き方 |
 | [docs/testcases.md](docs/testcases.md) | テストケースの書き方 |
@@ -37,6 +39,7 @@
 | `tests/npc.rs` | NPCがランダムに8割以上勝つか、NPC同士でも最後まで終わるかを確かめる |
 | `tests/replay.rs` | ログを残した40戦を、ログだけから再生して同じ結果になるかを確かめる |
 | `tests/six_decks.rs` | 追加6デッキの共通ルールとカードの効果を、盤面を作って確かめる（33件） |
+| `tests/pools.rs` | カードプールのカードの効果を盤面を作って確かめ、プールからランダムに組んだデッキで試合を動かす |
 
 ## テストの動かし方
 

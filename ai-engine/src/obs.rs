@@ -119,7 +119,7 @@ fn select_code(p: &SelectFor) -> usize {
     match p {
         SelectFor::ActOn { .. } => 0,
         SelectFor::LookPick { .. } => 1,
-        SelectFor::Discard => 2,
+        SelectFor::Discard { .. } => 2,
         SelectFor::MassMove => 3,
         SelectFor::PlayFromHand { .. } => 4,
         SelectFor::RaidTarget { .. } => 5,

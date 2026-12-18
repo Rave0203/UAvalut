@@ -13,9 +13,23 @@ use ua_engine::testcase::{CaseFile, Expect, ACTION_KINDS, CHECK_KINDS};
 use ua_engine::{engine_dir, load_json};
 
 fn load_cards() -> Vec<Card> {
-    let file: CardFile = load_json(&engine_dir().join("data/cards.json")).unwrap();
-    assert_eq!(file.schema, "ua-dsl/1");
-    file.cards
+    let mut cards = Vec::new();
+    for path in ua_engine::card::card_files() {
+        let file: CardFile = load_json(&path).unwrap();
+        assert_eq!(file.schema, "ua-dsl/1");
+        cards.extend(file.cards);
+    }
+    cards
+}
+
+/// カードプール（data/pools/ の pools）。
+fn load_pools() -> BTreeMap<String, Vec<String>> {
+    let mut pools = BTreeMap::new();
+    for path in ua_engine::card::card_files() {
+        let file: CardFile = load_json(&path).unwrap();
+        pools.extend(file.pools);
+    }
+    pools
 }
 
 /// シミュレーター本体の cards-data.js を読み、カード番号ごとの情報を返す。
@@ -178,7 +192,8 @@ fn check_step_refs(steps: &[Step], ids: &mut HashSet<String>, label: &str) {
             | Step::LookTop { when, .. }
             | Step::ActOn { when, .. }
             | Step::ActivateAp { when, .. }
-            | Step::DeckTopToLife { when, .. } => when.as_ref(),
+            | Step::DeckTopToLife { when, .. }
+            | Step::Fetch { when, .. } => when.as_ref(),
             Step::Group { when, .. } => Some(when),
             _ => None,
         };
@@ -206,7 +221,8 @@ fn check_step_refs(steps: &[Step], ids: &mut HashSet<String>, label: &str) {
             | Step::Fetch { id, .. }
             | Step::Discard { id, .. }
             | Step::HandToDeckTop { id, .. }
-            | Step::TrashToRemoved { id, .. } => id.clone(),
+            | Step::TrashToRemoved { id, .. }
+            | Step::RevealTopToBottom { id, .. } => id.clone(),
             Step::May { id, .. } | Step::MayPayAp { id, .. } => Some(id.clone()),
             _ => None,
         };
@@ -250,8 +266,44 @@ fn decks_are_legal_and_known() {
             assert!(n <= 4, "{name}: 【{kind}】トリガーが {n} 枚（種類ごとに4枚まで）");
         }
     }
-    let unused: Vec<_> = cards.keys().filter(|no| !used.contains(*no)).collect();
-    assert!(unused.is_empty(), "どのデッキにも入っていないカード: {unused:?}");
+    let pooled: HashSet<String> = load_pools().into_values().flatten().collect();
+    let unused: Vec<_> = cards.keys().filter(|no| !used.contains(*no) && !pooled.contains(*no)).collect();
+    assert!(unused.is_empty(), "どのデッキにもカードプールにも入っていないカード: {unused:?}");
+}
+
+/// カードプールの番号は、どれも cards.json か data/pools/ に書かれている（再録の番号も含む）。
+/// また、プールの番号は cards-data.js の作品と色に合う。
+#[test]
+fn pools_are_complete() {
+    let cards = load_cards();
+    let mut known: HashMap<String, &Card> = HashMap::new();
+    for c in &cards {
+        known.insert(c.no.clone(), c);
+        for r in &c.reprints {
+            known.insert(r.clone(), c);
+        }
+    }
+    let sim = load_simulator_cards();
+    for (name, list) in load_pools() {
+        assert!(!list.is_empty(), "{name}: カードがありません");
+        let first = &sim[&list[0]];
+        let (work, color) = (first["work"].as_str().unwrap(), first["color"].as_str().unwrap());
+        for no in &list {
+            let card = known.get(no).unwrap_or_else(|| panic!("{name}: {no} の効果が書かれていません"));
+            let s = &sim[no];
+            assert_eq!(s["work"].as_str().unwrap(), work, "{name}: {no} の作品");
+            assert_eq!(s["color"].as_str().unwrap(), color, "{name}: {no} の色");
+            assert_eq!(s["name"].as_str().unwrap(), card.name, "{name}: {no} のカード名（再録の番号なら元のカードと同じ名前）");
+            assert_eq!(s["eff"], sim[&card.no]["eff"], "{name}: {no} の効果文（再録の番号なら元のカードと同じ文）");
+        }
+        // 作品と色が同じカードは全部入っている（イラスト違い _p は除く）。
+        let all: Vec<&String> = sim
+            .iter()
+            .filter(|(no, s)| !no.contains("_p") && s["work"] == work && s["color"] == color)
+            .map(|(no, _)| no)
+            .collect();
+        assert_eq!(all.len(), list.len(), "{name}: プールの枚数が cards-data.js と合いません");
+    }
 }
 
 #[test]

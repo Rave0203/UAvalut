@@ -1,0 +1,551 @@
+//! カードプール（data/pools/）のカードの効果と、そのために足した部品を確かめる。
+//! 盤面を直接組み、行動を1つずつ進めて結果を見る。最後に、プールからランダムに組んだデッキで試合を動かす。
+
+use ua_engine::card::{Color, Line};
+use ua_engine::engine::{Action, Area, CardId, Config, Decision, Phase, State};
+use ua_engine::rng::Rng;
+
+/// 効果のない埋め合わせのカード（緑、トリガー【ドロー】）。
+const FILLER: &str = "UA59BT/UPD-1-088";
+const YFILLER: &str = "UA59BT/UPD-1-002"; // 0オグリ（黄1）
+
+// ウマ娘 黄
+const INARI: &str = "UA59BT/UPD-1-001"; // 2イナリワン
+const GOLSHI1: &str = "UA59BT/UPD-1-007"; // 1ゴールドシップ
+const URARA2: &str = "UA59BT/UPD-1-016"; // 2ハルウララ
+const URARA3: &str = "UA59BT/UPD-1-017"; // 3ハルウララ
+const BOURBON4: &str = "UA59BT/UPD-1-022"; // 4ミホノブルボン
+const RICE0: &str = "UA59BT/UPD-1-024"; // 0ライスシャワー
+const RICE1: &str = "UA59BT/UPD-1-025"; // 1ライスシャワー
+const RICE3: &str = "UA59BT/UPD-1-026"; // 3ライスシャワー
+const RICE5: &str = "UA59BT/UPD-1-027"; // 5レイドライスシャワー
+const ARDAN: &str = "UA59BT/UPD-1-028"; // 0メジロアルダン
+const SASABARI: &str = "UA59BT/UPD-1-030"; // あんし～ん笹針師、参☆上
+const RICE4: &str = "UA59ST/UPD-1-111"; // 4ライスシャワー
+const NISHINO: &str = "UA59BT/UPD-1-015"; // 0ニシノフラワー
+const OGURI4R: &str = "UA59BT/UPD-1-006"; // 4レイドオグリキャップ（必要エナジー4）
+// ウマ娘 緑
+const SUZUKA2V: &str = "UA59BT/UPD-1-079"; // 2スズカ（発生エナジー0）
+const SUZUKA1: &str = "UA59BT/UPD-1-080"; // 1スズカ
+const SUZUKA3R: &str = "UA59BT/UPD-1-081"; // 3レイドスズカ
+const SPE4: &str = "UA59BT/UPD-1-085"; // 4スペシャルウィーク
+const TAIKI: &str = "UA59BT/UPD-1-087"; // 3タイキシャトル
+const SENTOU: &str = "UA59BT/UPD-1-097"; // 先頭の景色は譲らない…！
+const KING4: &str = "UA59ST/UPD-1-102"; // 4キングヘイロー
+const SUZUKA3: &str = "UA59ST/UPD-1-104"; // 3スズカ（登場時アクティブ）
+const GOLSHI3: &str = "UA59BT/UPD-1-077"; // 3ゴールドシップ
+const TACHYON0: &str = "UA59BT/UPD-1-068"; // 0アグネスタキオン
+
+/// テスト用の盤面。プレイヤー0の手番、3ターン目以降（APは3枚）。
+struct T {
+    s: State,
+}
+
+impl T {
+    fn new() -> T {
+        let config = Config { halt_at_turn_end: true, dedupe_hand: false, ..Config::default() };
+        let mut s = State::empty(ua_engine::db::card_db(), config, 1);
+        s.active = 0;
+        s.first = 1;
+        s.turn = 5;
+        for p in 0..2u8 {
+            let pl = &mut s.players[p as usize];
+            pl.turns = 3;
+            pl.ap_total = 3;
+            pl.ap_active = 3;
+            for _ in 0..20 {
+                s.add_card(FILLER, p, Area::Deck);
+            }
+            for _ in 0..5 {
+                s.add_card(FILLER, p, Area::Life);
+            }
+        }
+        T { s }
+    }
+
+    fn add(&mut self, no: &str, p: u8, area: Area) -> CardId {
+        self.s.add_card(no, p, area)
+    }
+
+    fn add_n(&mut self, no: &str, p: u8, area: Area, n: usize) -> Vec<CardId> {
+        (0..n).map(|_| self.add(no, p, area)).collect()
+    }
+
+    fn raided(&mut self, top: &str, base: &str, p: u8, area: Area) -> (CardId, CardId) {
+        let t = self.add(top, p, area);
+        let b = self.add(base, p, Area::Stack);
+        self.s.put_under(t, b, false);
+        (t, b)
+    }
+
+    fn start(&mut self, phase: Phase) {
+        self.s.start_at(phase);
+    }
+
+    fn go(&mut self, a: Action) {
+        let kind = self.s.decision.kind();
+        self.s.step(&a).unwrap_or_else(|e| panic!("{e}（場面 {kind}）"));
+    }
+
+    fn pick(&mut self, cards: &[CardId]) {
+        for &c in cards {
+            self.go(Action::Select { card: c });
+        }
+        self.go(Action::DoneSelecting);
+    }
+
+    fn legal(&self, a: &Action) -> bool {
+        self.s.legal_actions().contains(a)
+    }
+
+    fn area(&self, c: CardId) -> Area {
+        self.s.cards[c as usize].area
+    }
+
+    fn hand(&self, p: u8) -> usize {
+        self.s.players[p as usize].hand.len()
+    }
+
+    fn rested(&self, c: CardId) -> bool {
+        self.s.cards[c as usize].rested
+    }
+}
+
+// ---------- 手札を場外に置く（ハルウララ、ライスシャワー） ----------
+
+#[test]
+fn urara2_draws_when_a_yellow_effect_discards_it() {
+    let mut t = T::new();
+    let rice = t.add(RICE1, 0, Area::Front);
+    let urara = t.add(URARA2, 0, Area::Hand);
+    let other = t.add(YFILLER, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::Activate { card: rice, ability: 0 });
+    t.pick(&[urara, other]); // コストの【手札を2枚場外に置く】（Q1032: コストも効果で置いたことになる）
+    assert_eq!(t.area(urara), Area::Trash);
+    assert_eq!(t.hand(0), 1, "黄のカードの効果で場外に置かれたので1枚引く");
+    assert_eq!(t.s.players[0].discarded_by_effect, 2);
+}
+
+#[test]
+fn urara2_does_not_draw_for_a_green_effect() {
+    let mut t = T::new();
+    let golshi = t.add(GOLSHI3, 0, Area::Hand);
+    let urara = t.add(URARA2, 0, Area::Hand);
+    t.add_n(FILLER, 0, Area::Energy, 3);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: golshi, line: Line::Front });
+    // 【登場時】1枚引いて、手札を1枚場外に置く（緑のカードの効果）。
+    t.pick(&[urara]);
+    assert_eq!(t.area(urara), Area::Trash);
+    assert_eq!(t.hand(0), 1, "引いた1枚だけが残る（ハルウララでは引かない）");
+}
+
+#[test]
+fn urara3_comes_back_when_discarded_with_three_yellow_energy() {
+    let mut t = T::new();
+    t.add_n(YFILLER, 0, Area::Energy, 3);
+    let nishino = t.add(NISHINO, 0, Area::Hand);
+    let urara = t.add(URARA3, 0, Area::Hand);
+    let a = t.add(YFILLER, 0, Area::Hand);
+    let b = t.add(YFILLER, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: nishino, line: Line::Energy });
+    t.pick(&[urara]); // 1枚引いて、ハルウララを場外へ
+    // 【退場時】が発動する: 手札を1～2枚場外に置いてよい。
+    t.go(Action::Yes);
+    t.pick(&[a, b]);
+    assert_eq!(t.area(urara), Area::Front);
+    assert!(!t.rested(urara), "2枚置いたのでアクティブ");
+}
+
+#[test]
+fn urara3_needs_three_yellow_energy() {
+    let mut t = T::new();
+    t.add_n(YFILLER, 0, Area::Energy, 2);
+    let nishino = t.add(NISHINO, 0, Area::Hand);
+    let urara = t.add(URARA3, 0, Area::Hand);
+    t.add(YFILLER, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: nishino, line: Line::Front });
+    t.pick(&[urara]);
+    assert!(matches!(t.s.decision, Decision::Main { .. }), "黄のエナジーが2なので何も起きない");
+    assert_eq!(t.area(urara), Area::Trash);
+}
+
+#[test]
+fn rice0_gets_bp_after_two_discards_by_own_effect() {
+    let mut t = T::new();
+    let rice0 = t.add(RICE0, 0, Area::Front);
+    let rice1 = t.add(RICE1, 0, Area::Front);
+    let h = t.add_n(YFILLER, 0, Area::Hand, 2);
+    t.start(Phase::Main);
+    assert_eq!(t.s.bp(rice0), 1500);
+    t.go(Action::Activate { card: rice1, ability: 0 });
+    t.pick(&h);
+    t.pick(&[]); // アクティブにするキャラ（1枚まで）
+    t.pick(&[]); // BP+1000 のキャラ（1枚まで）
+    assert_eq!(t.s.bp(rice0), 3000, "このターン中に自分の効果で2枚置いたので BP+1500");
+}
+
+#[test]
+fn rice3_discards_the_whole_hand_at_main_end() {
+    let mut t = T::new();
+    t.add_n(YFILLER, 0, Area::Energy, 3);
+    let rice = t.add(RICE3, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: rice, line: Line::Front });
+    let first = t.s.players[0].hand[0];
+    t.pick(&[first]); // 1枚引いて1枚置く
+    t.go(Action::Yes); // APを1払う
+    let first = t.s.players[0].hand[0];
+    t.pick(&[first]); // 4枚引いて1枚置く
+    assert_eq!(t.hand(0), 3);
+    t.go(Action::EndMain);
+    assert_eq!(t.hand(0), 0, "メインフェイズ終了時に手札を全て場外へ");
+    assert_eq!(t.s.players[0].discarded_by_effect, 5);
+}
+
+#[test]
+fn ardan_gives_energy_this_main_phase_then_leaves() {
+    let mut t = T::new();
+    let ardan = t.add(ARDAN, 0, Area::Energy);
+    t.add_n(YFILLER, 0, Area::Energy, 1);
+    t.start(Phase::Main);
+    assert_eq!(t.s.energy(0, Color::Yellow), 3);
+    t.go(Action::Activate { card: ardan, ability: 0 });
+    assert_eq!(t.s.energy(0, Color::Yellow), 4);
+    t.go(Action::EndMain);
+    assert_eq!(t.area(ardan), Area::Trash, "メインフェイズ終了時に退場");
+}
+
+#[test]
+fn rice5_on_block_gets_impact_when_hand_is_smaller() {
+    let mut t = T::new();
+    t.s.active = 1;
+    let (rice, _) = t.raided(RICE5, RICE0, 0, Area::Front);
+    t.add_n(FILLER, 1, Area::Hand, 3);
+    let attacker = t.add(FILLER, 1, Area::Front);
+    t.start(Phase::Attack);
+    t.go(Action::Attack { card: attacker });
+    t.go(Action::Block { card: rice });
+    assert_eq!(t.s.bp(rice), 4500, "相手より手札が2枚以上少ないので【ブロック時】BP+1000");
+}
+
+#[test]
+fn rice4_double_attack_by_resting_another() {
+    let mut t = T::new();
+    let rice = t.add(RICE4, 0, Area::Front);
+    let other = t.add(YFILLER, 0, Area::Front);
+    t.start(Phase::Main);
+    t.go(Action::Activate { card: rice, ability: 0 });
+    t.go(Action::ChooseOption { index: 1 });
+    t.pick(&[other]);
+    t.go(Action::EndMain);
+    t.go(Action::Attack { card: rice });
+    assert!(!t.rested(rice), "【2回アタック】で1回目のアタックのあとアクティブ（Q79）");
+    t.go(Action::NoBlock);
+    let life = t.s.players[1].life[0];
+    t.go(Action::PickLife { card: life });
+    t.go(Action::SkipTrigger { card: life });
+    t.go(Action::Attack { card: rice });
+    assert!(t.rested(rice), "2回目はレストのまま");
+}
+
+#[test]
+fn sasabari_reveals_and_grants_by_the_sum() {
+    let mut t = T::new();
+    t.add_n(URARA3, 0, Area::Energy, 3); // 黄2 ×3 で必要エナジー6
+    let target = t.add(YFILLER, 0, Area::Front);
+    t.add(OGURI4R, 0, Area::Deck); // 必要エナジー4
+    t.add(YFILLER, 0, Area::Deck); // 必要エナジー0
+    let ev = t.add(SASABARI, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::UseEvent { card: ev });
+    t.pick(&[target]);
+    // 公開した2枚の合計は4なので【インパクト（2）】と「【アタック時】1枚引く」。
+    let mut impact = 0;
+    t.s.cards[target as usize].grants.iter().for_each(|g| {
+        if let ua_engine::card::Static::Keyword { keyword: ua_engine::card::Keyword::Impact, value } = g {
+            impact += value.unwrap_or(1);
+        }
+    });
+    assert_eq!(impact, 2);
+    t.go(Action::EndMain);
+    let hand = t.hand(0);
+    t.go(Action::Attack { card: target });
+    assert_eq!(t.hand(0), hand + 1, "与えた【アタック時】で1枚引く");
+}
+
+#[test]
+fn golshi1_returns_another_low_character_or_itself() {
+    let mut t = T::new();
+    t.add(URARA2, 0, Area::Energy);
+    let low = t.add(YFILLER, 0, Area::Front);
+    let golshi = t.add(GOLSHI1, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: golshi, line: Line::Front });
+    t.pick(&[low]);
+    assert_eq!(t.area(low), Area::Hand);
+    assert_eq!(t.area(golshi), Area::Front);
+    let mut t = T::new();
+    t.add(URARA2, 0, Area::Energy); // 必要エナジー2なので戻せない
+    let golshi = t.add(GOLSHI1, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: golshi, line: Line::Front });
+    assert_eq!(t.area(golshi), Area::Hand, "戻せるキャラがいないので自分が戻る");
+}
+
+#[test]
+fn bourbon4_attack_needs_two_discards() {
+    let mut t = T::new();
+    t.add_n(YFILLER, 0, Area::Energy, 4);
+    let b = t.add(BOURBON4, 0, Area::Hand);
+    let h = t.add_n(YFILLER, 0, Area::Hand, 2);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: b, line: Line::Front });
+    t.go(Action::Yes);
+    t.pick(&h);
+    assert!(!t.rested(b), "2枚置いたのでアクティブ");
+    t.go(Action::EndMain);
+    t.go(Action::Attack { card: b });
+    t.pick(&[b]);
+    assert_eq!(t.s.bp(b), 5000);
+    assert_eq!(t.hand(0), 1, "手札が3枚以下なので1枚引く（Q2516）");
+}
+
+// ---------- 緑 ----------
+
+#[test]
+fn suzuka3r_gives_energy_to_zero_energy_cards_and_front() {
+    let mut t = T::new();
+    let (top, base) = t.raided(SUZUKA3R, SUZUKA2V, 0, Area::Front);
+    t.add(SUZUKA2V, 0, Area::Energy);
+    t.add(FILLER, 0, Area::Energy); // 発生エナジー1（元々0ではない）
+    t.start(Phase::Main);
+    // 3レイドスズカ（元々0）がフロントLで緑1、エナジーLの2スズカ（元々0）が緑1、ダイワスカーレットが緑1。
+    assert_eq!(t.s.energy(0, Color::Green), 3);
+    let _ = (top, base);
+}
+
+#[test]
+fn suzuka3r_brings_back_its_base_when_ko() {
+    let mut t = T::new();
+    let (top, base) = t.raided(SUZUKA3R, SUZUKA2V, 0, Area::Front);
+    let ev = t.add("UA59BT/UPD-1-098", 1, Area::Hand); // 努力は裏切らない！（BP5000以下を退場）
+    t.add("UA59BT/UPD-1-088", 1, Area::Front); // ダイワスカーレット（使う条件）
+    t.add_n(FILLER, 1, Area::Energy, 3);
+    t.s.active = 1;
+    t.start(Phase::Main);
+    t.go(Action::UseEvent { card: ev });
+    t.pick(&[top]);
+    assert_eq!(t.s.decision.player(), Some(0));
+    t.go(Action::Yes); // レイド元を登場させる
+    t.go(Action::ChooseOption { index: 1 }); // エナジーLへ
+    assert_eq!(t.area(base), Area::Energy);
+    assert!(t.rested(base));
+}
+
+#[test]
+fn suzuka1_energy_in_front_when_only_suzuka() {
+    let mut t = T::new();
+    let s1 = t.add(SUZUKA1, 0, Area::Front);
+    t.start(Phase::Main);
+    assert_eq!(t.s.energy(0, Color::Green), 1, "フロントLでも緑1を出す");
+    let other = t.add(FILLER, 0, Area::Front);
+    assert_eq!(t.s.energy(0, Color::Green), 0, "〈サイレンススズカ〉以外がいると出さない");
+    let _ = (s1, other);
+}
+
+#[test]
+fn spe4_attacks_from_energy_and_swaps() {
+    let mut t = T::new();
+    let spe = t.add(SPE4, 0, Area::Energy);
+    let low = t.add(FILLER, 0, Area::Front);
+    t.start(Phase::Attack);
+    assert!(t.legal(&Action::Attack { card: spe }), "エナジーLからアタックできる");
+    t.go(Action::Attack { card: spe });
+    t.pick(&[low]);
+    assert_eq!(t.area(spe), Area::Front);
+    assert_eq!(t.area(low), Area::Energy);
+}
+
+#[test]
+fn taiki_bp_lasts_until_next_own_turn_from_front() {
+    let mut t = T::new();
+    t.add_n(FILLER, 0, Area::Energy, 3);
+    let taiki = t.add(TAIKI, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: taiki, line: Line::Front });
+    t.pick(&[taiki]);
+    assert_eq!(t.s.bp(taiki), 4500);
+    t.go(Action::EndMain);
+    t.go(Action::EndAttack);
+    t.go(Action::Continue); // 相手のターンへ
+    assert_eq!(t.s.active, 1);
+    assert_eq!(t.s.bp(taiki), 4500, "相手のターン中も続く");
+}
+
+#[test]
+fn sentou_brings_suzuka_back_from_trash() {
+    let mut t = T::new();
+    t.add_n(FILLER, 0, Area::Energy, 4);
+    let front = t.add(SUZUKA2V, 0, Area::Front);
+    let s3 = t.add(SUZUKA3, 0, Area::Trash);
+    let ev = t.add(SENTOU, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::UseEvent { card: ev });
+    t.pick(&[front]); // エナジーLへ移す（エナジーLが満杯なのでリムーブ）
+    if matches!(t.s.decision, Decision::Remove { .. }) {
+        let c = t.s.players[0].energy[0];
+        t.go(Action::Remove { card: c });
+    }
+    t.pick(&[s3]);
+    t.go(Action::ChooseOption { index: 0 }); // フロントLへ
+    assert_eq!(t.area(s3), Area::Front);
+}
+
+#[test]
+fn king4_goes_to_deck_top_by_discarding() {
+    let mut t = T::new();
+    let king = t.add(KING4, 0, Area::Front);
+    let h = t.add(FILLER, 0, Area::Hand);
+    let ev = t.add("UA59BT/UPD-1-098", 1, Area::Hand);
+    t.add("UA59BT/UPD-1-088", 1, Area::Front);
+    t.add_n(FILLER, 1, Area::Energy, 3);
+    t.s.active = 1;
+    t.start(Phase::Main);
+    t.go(Action::UseEvent { card: ev });
+    t.pick(&[king]);
+    t.pick(&[]); // 相手のキャラをレスト（1枚まで）
+    t.go(Action::Yes);
+    t.pick(&[h]);
+    assert_eq!(t.area(king), Area::Deck);
+    assert_eq!(*t.s.players[0].deck.last().unwrap(), king, "山札の上");
+}
+
+#[test]
+fn suzuka3_on_play_once_per_name() {
+    let mut t = T::new();
+    t.add_n(FILLER, 0, Area::Energy, 3);
+    let a = t.add(SUZUKA3, 0, Area::Hand);
+    let b = t.add(SUZUKA3, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::Play { card: a, line: Line::Front });
+    t.go(Action::Play { card: b, line: Line::Front });
+    assert!(!t.rested(a));
+    assert!(t.rested(b), "2枚目の【登場時】は発動しない（Q2539）");
+}
+
+#[test]
+fn golshi3_moves_many_energy_characters_together() {
+    let mut t = T::new();
+    let g = t.add(GOLSHI3, 0, Area::Energy);
+    let e = t.add_n(TACHYON0, 0, Area::Energy, 2);
+    t.add_n(FILLER, 0, Area::Front, 3);
+    let h = t.add(FILLER, 0, Area::Hand);
+    t.start(Phase::Main);
+    t.go(Action::Activate { card: g, ability: 0 });
+    t.pick(&[h]);
+    t.pick(&e);
+    // フロントLは3枚なので、2枚動かすには1枚リムーブエリアへ（Q2530）。
+    assert!(matches!(t.s.decision, Decision::Remove { .. }));
+    let c = t.s.players[0].front[0];
+    t.go(Action::Remove { card: c });
+    assert!(e.iter().all(|&c| t.area(c) == Area::Front));
+}
+
+#[test]
+fn inari_moves_to_front_at_attack_end() {
+    let mut t = T::new();
+    let inari = t.add(INARI, 0, Area::Energy);
+    t.start(Phase::Attack);
+    t.go(Action::EndAttack);
+    t.go(Action::Yes);
+    assert_eq!(t.area(inari), Area::Front);
+}
+
+// ---------- プールのランダムなデッキで試合を動かす ----------
+
+/// プールからランダムに50枚のデッキを組む（同じ番号4枚まで、特別なトリガーは種類ごとに4枚まで）。
+fn random_deck(pool: &[String], rng: &mut Rng) -> Vec<String> {
+    let db = ua_engine::db::card_db();
+    let mut deck: Vec<String> = Vec::new();
+    let mut special: std::collections::HashMap<String, usize> = Default::default();
+    let mut tries = 0;
+    while deck.len() < 50 {
+        tries += 1;
+        assert!(tries < 10_000, "デッキが組めません");
+        let no = &pool[rng.below(pool.len())];
+        let def = db.get(no).unwrap();
+        if deck.iter().filter(|d| *d == no).count() >= 4 {
+            continue;
+        }
+        if def.trigger.kind.is_special_limited() {
+            let k = format!("{:?}", def.trigger.kind);
+            if special.get(&k).copied().unwrap_or(0) >= 4 {
+                continue;
+            }
+            *special.entry(k).or_default() += 1;
+        }
+        deck.push(no.clone());
+    }
+    deck
+}
+
+#[test]
+fn random_games_with_random_pool_decks() {
+    let db = ua_engine::db::card_db();
+    let pools: Vec<(&String, &Vec<String>)> = db.pools.iter().collect();
+    assert!(!pools.is_empty());
+    let mut rng = Rng::new(7);
+    let mut total = 0;
+    for (i, (name_a, a)) in pools.iter().enumerate() {
+        for (name_b, b) in &pools[i..] {
+            for seed in 0..30u64 {
+                let da = random_deck(a, &mut rng);
+                let db_ = random_deck(b, &mut rng);
+                let label = format!("{name_a} 対 {name_b}");
+                let mut pick = Rng::new(seed);
+                let mut s = State::new_game([&da, &db_], (seed % 2) as u8, Config::default(), seed);
+                let mut n = 0;
+                while !s.is_over() {
+                    let legal = s.legal_actions();
+                    assert!(!legal.is_empty(), "{label} seed {seed}: 選べる行動がありません（場面 {}）", s.decision.kind());
+                    let act = legal[pick.below(legal.len())].clone();
+                    s.step(&act).unwrap_or_else(|e| panic!("{label} seed {seed}: {e}"));
+                    s.check_invariants().unwrap_or_else(|e| panic!("{label} seed {seed} 手{n}: {e}"));
+                    n += 1;
+                    assert!(n < 100_000, "{label} seed {seed}: 手数が多すぎます");
+                }
+                total += n;
+            }
+        }
+    }
+    println!("プール {} 種、合わせて {total} 手", pools.len());
+}
+
+/// NPC同士でも、プールのデッキで止まらずに最後まで進む（NPCが新しい場面で困らない）。
+#[test]
+fn npc_games_with_random_pool_decks() {
+    use ua_engine::agent::{Agent, RuleAgent};
+    let db = ua_engine::db::card_db();
+    let pools: Vec<&Vec<String>> = db.pools.values().collect();
+    let mut rng = Rng::new(11);
+    for seed in 0..12u64 {
+        let a = random_deck(pools[seed as usize % pools.len()], &mut rng);
+        let b = random_deck(pools[(seed as usize / pools.len()) % pools.len()], &mut rng);
+        let mut s = State::new_game([&a, &b], (seed % 2) as u8, Config::default(), seed);
+        let mut agents: [Box<dyn Agent>; 2] = [Box::new(RuleAgent), Box::new(RuleAgent)];
+        let mut n = 0;
+        while !s.is_over() {
+            let legal = s.legal_actions();
+            let who = s.decision.player().unwrap_or(s.active) as usize;
+            let act = agents[who].choose(&s, &legal);
+            s.step(&act).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+            s.check_invariants().unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+            n += 1;
+            assert!(n < 100_000, "seed {seed}: 手数が多すぎます");
+        }
+    }
+}
