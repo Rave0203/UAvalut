@@ -212,9 +212,9 @@ fn ardan_gives_energy_this_main_phase_then_leaves() {
     let ardan = t.add(ARDAN, 0, Area::Energy);
     t.add_n(YFILLER, 0, Area::Energy, 1);
     t.start(Phase::Main);
-    assert_eq!(t.s.energy(0, Color::Yellow), 3);
+    assert_eq!(t.s.energy(0, Color::Yellow), 2, "印刷された発生エナジーは1（右下の⊕は条件付きの印）");
     t.go(Action::Activate { card: ardan, ability: 0 });
-    assert_eq!(t.s.energy(0, Color::Yellow), 4);
+    assert_eq!(t.s.energy(0, Color::Yellow), 3);
     t.go(Action::EndMain);
     assert_eq!(t.area(ardan), Area::Trash, "メインフェイズ終了時に退場");
 }

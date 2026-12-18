@@ -139,7 +139,7 @@
     },
     {
       "no": "UA59BT/UPD-1-028", "name": "メジロアルダン", "type": "CHARACTER", "color": "YELLOW",
-      "req": 0, "ap": 1, "bp": 1000, "gen": 2,
+      "req": 0, "ap": 1, "bp": 1000, "gen": 1,
       "traits": ["メジロ家"],
       "abilities": [
         { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "GEN_ENERGY", "amount": 1 } }, { "act": "GRANT", "static": { "kind": "KO_AT_MAIN_END" } }] }] }
@@ -201,7 +201,7 @@
     },
     {
       "no": "UA59BT/UPD-1-076", "name": "グラスワンダー", "type": "CHARACTER", "color": "GREEN",
-      "req": 0, "ap": 1, "bp": 1000, "gen": 2,
+      "req": 0, "ap": 1, "bp": 1000, "gen": 1,
       "reprints": ["UA59ST/UPD-1-076"],
       "abilities": [
         { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "GEN_ENERGY", "amount": 1 } }, { "act": "GRANT", "static": { "kind": "KO_AT_MAIN_END" } }] }] }

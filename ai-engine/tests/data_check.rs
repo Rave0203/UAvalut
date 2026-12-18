@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde_json::Value;
-use ua_engine::card::{Ability, Card, CardFile, CardType, Color, Event, Static, Step, TriggerKind};
+use ua_engine::card::{Ability, Act, Card, CardFile, CardType, Color, Event, Static, Step, TriggerKind};
 use ua_engine::testcase::{CaseFile, Expect, ACTION_KINDS, CHECK_KINDS};
 use ua_engine::{engine_dir, load_json};
 
@@ -89,15 +89,38 @@ fn gen_fix(no: &str) -> Option<u32> {
 }
 
 /// 効果の中に、条件付きで発生エナジーを増やすものがあれば、その量。
+/// 常に働く効果のほか、このキャラ自身に「発生エナジー+」を与える形（【起動メイン】など）も数える（Q2532）。
 fn conditional_gen_bonus(abilities: &[Ability]) -> u8 {
-    abilities
+    let statics: u8 = abilities
         .iter()
         .flat_map(|a| &a.statics)
         .map(|s| match s {
             Static::GenEnergy { amount } => *amount,
             _ => 0,
         })
-        .sum()
+        .sum();
+    statics + abilities.iter().map(|a| granted_gen_to_self(&a.steps)).max().unwrap_or(0)
+}
+
+/// 処理の中で、このキャラ自身に与える「発生エナジー+」の量（いちばん大きいもの）。
+fn granted_gen_to_self(steps: &[Step]) -> u8 {
+    let mut best = 0;
+    for step in steps {
+        let n = match step {
+            Step::ActOn { target, acts, .. } if target.this => acts
+                .iter()
+                .map(|a| match a {
+                    Act::Grant { effect: Static::GenEnergy { amount } } => *amount,
+                    _ => 0,
+                })
+                .sum(),
+            Step::May { steps, .. } | Step::Group { steps, .. } | Step::MayPayAp { steps, .. } => granted_gen_to_self(steps),
+            Step::Choose { options, .. } => options.iter().map(|o| granted_gen_to_self(&o.steps)).max().unwrap_or(0),
+            _ => 0,
+        };
+        best = best.max(n);
+    }
+    best
 }
 
 #[test]
