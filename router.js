@@ -27,6 +27,12 @@
 
   window.addEventListener('popstate', () => {
     const target = SCREEN_OF[location.pathname.slice(base.length)] || 'menu';
+    if(NET && current !== 'battle'){
+      // 友人対戦の相手を待っている最中は、待機の小窓の「中止してメニューへ」と同じ確認を出す
+      if(!confirm('接続を中止してメニューに戻りますか？')){ history.pushState(null, '', base + PATH_OF[current]); return; }
+      switchQuietly(() => leaveBattle(true));
+    }
+    if(current !== 'battle') closeModal();   // デッキの確認や対戦の準備の小窓は、画面と一緒に閉じる
     if(current === 'battle' && target !== 'battle'){
       // 対戦中の「戻る」は、「メニューへ」ボタンと同じ確認を出す
       switchQuietly(() => leaveBattle());

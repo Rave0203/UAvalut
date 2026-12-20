@@ -8,7 +8,7 @@
 /* GitHub Pages は、ファイルのない URL（/UAvalut/deck など）を開くとこのページを出す。
  * 画面の URL なら index.html に読み直させ、元の画面を開く（router.js が ?route= を読む）。 */
 (function(){
-  var p = location.pathname, i = p.lastIndexOf('/');
+  var p = location.pathname.replace(/\/$/, ''), i = p.lastIndexOf('/');   // 末尾の / は外して見る（/UAvalut/deck/ も開ける）
   var last = p.slice(i + 1);
   if(['decks', 'deck', 'battle'].indexOf(last) >= 0 && location.search.indexOf('route=') < 0){
     location.replace(p.slice(0, i + 1) + '?route=' + encodeURIComponent(last) + location.hash);
