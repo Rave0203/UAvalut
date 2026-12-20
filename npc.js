@@ -133,7 +133,8 @@
   function saveDrafts(){ try{ localStorage.setItem(DRAFT_KEY, JSON.stringify(npc.drafts)); }catch(e){} }
 
   /* ---------- 呼び名とデッキの情報 ---------- */
-  const isRaid = c => /^【レイド】/.test(c.eff||'');
+  // レイドで出すキャラ。効果の頭の【レイド】か、レイドの条件を書いた文で見分ける
+  const isRaid = c => c.type==='キャラクター' && /^【レイド】|^このカードは、[^。]*(レイドできる|レイド元に)/.test(c.eff||'');
   const reqOf = c => c.reqN || 0;          // 「黄-」は reqN 0
   function shortBase(c){ return reqOf(c) + (isRaid(c) ? 'レイド' : '') + c.name; }
   // 必要エナジー＋（レイド）＋キャラ名。同じ呼び名が並ぶときだけトリガー、それでも並べばレアリティを足す
@@ -142,12 +143,15 @@
     const count = (f) => cs.reduce((m,c)=>(m[f(c)]=(m[f(c)]||0)+1,m),{});
     const trigName = c => c.trigK==='スペシャル'||c.trigK==='ファイナル' ? c.trigK : (c.trigK || 'トリガーなし');
     const withTrig = c => shortBase(c) + '（' + trigName(c) + '）';
-    const b = count(shortBase), t = count(withTrig);
+    const withRar = c => withTrig(c) + c.rar;
+    const b = count(shortBase), t = count(withTrig), r = count(withRar);
+    // それでも並ぶときは、カード番号の下3桁を添える
     return no => {
       const c = CARDS[no]; if(!c) return no;
       if(b[shortBase(c)] <= 1) return shortBase(c);
       if(t[withTrig(c)] <= 1) return withTrig(c);
-      return withTrig(c) + c.rar;
+      if(r[withRar(c)] <= 1) return withRar(c);
+      return withRar(c) + '［' + baseOf(no).slice(-3) + '］';
     };
   }
   const draftOf = k => npc.drafts[k] || npc.original[k];
@@ -229,7 +233,15 @@
   function poolCards(k){
     const info = deckInfo(k);
     // パラレル(_p1など)は同じカードなので一覧に出さない（NPCは元の番号で持つ）
-    return CARD_DATA.filter(c=>c.work===info.work && c.color===info.color && c.type!=='アクションポイント' && !/_p\d+$/.test(c.no));
+    const list = CARD_DATA.filter(c=>c.work===info.work && c.color===info.color && c.type!=='アクションポイント' && !/_p\d+$/.test(c.no));
+    // 再録（UA59BT/UPD-1-074 と UA59ST/UPD-1-074 のように、弾だけが違う同じカード）は1枚にまとめる。
+    // デッキに入っている番号、DSLの元の番号、DSL化済みの番号、の順に残す
+    const deck = draftOf(k), pick = {};
+    const rank = no => deck[no] ? 0 : (npc.canon[no]===undefined && npc.dsl.has(no)) ? 1 : npc.dsl.has(no) ? 2 : 3;
+    const keyOf = no => { const c = canonOf(no); return c.slice(c.indexOf('/')+1); };
+    list.forEach(c=>{ const key = keyOf(c.no); if(!pick[key] || rank(c.no) < rank(pick[key].no)) pick[key] = c; });
+    const kept = new Set(Object.values(pick));
+    return list.filter(c=>kept.has(c) || deck[c.no]);
   }
   function renderGrid(){
     const k = npc.current; if(!k) return;
