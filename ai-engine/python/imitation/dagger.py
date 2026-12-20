@@ -34,18 +34,20 @@ import ua_engine
 # 並列に動かすプロセスごとに1つ持つ、モデルと、モデルに手を選ばせる関数（init_worker が入れる）。
 _net = None
 _model_action = None
+_MoveGuard = None
 
 
 def init_worker(model_path):
     """並列に動かすプロセスごとに1回だけ、モデルを読み込む。GPU は使わない（1場面ずつ選ぶので CPU で足りる）。"""
-    global _net, _model_action
+    global _net, _model_action, _MoveGuard
     import torch
 
-    from evaluate import load, model_action
+    from evaluate import MoveGuard, load, model_action
 
     torch.set_num_threads(1)
     _net = load(model_path, "cpu")
     _model_action = model_action
+    _MoveGuard = MoveGuard
 
 
 def play_one(task):
@@ -53,6 +55,7 @@ def play_one(task):
     g = ua_engine.Game(seed=seed, first=first, deck0=deck0, deck1=deck1)
     rng = random.Random(seed)
     actions, labels, n_legal = [], [], []
+    guard = _MoveGuard()
     while not g.is_over:
         n = len(g.legal_actions())
         p = g.current_player
@@ -62,7 +65,7 @@ def play_one(task):
             label = g.npc_action(level)
             # プレイヤー0はモデルの手で進める。`beta` の割合で、モデルの代わりに NPC の手で進める。
             if p == 0 and rng.random() >= beta:
-                i = _model_action(_net, g, p, "cpu")
+                i = _model_action(_net, g, p, "cpu", guard)
             else:
                 i = label
         actions.append(i)
