@@ -23,5 +23,5 @@ fn main() {
     }
     let path = ua_engine::engine_dir().join("data/mulligan.json");
     std::fs::write(&path, serde_json::to_string_pretty(&rows).expect("JSON")).expect("書き込み");
-    println!("{} に書きました", path.display());
+    println!("{} に書きました（表はエンジンに埋め込むので、組み立て直すと使われます）", path.display());
 }
