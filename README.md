@@ -12,6 +12,8 @@
 | ファイル / フォルダ | 内容 |
 |---|---|
 | `index.html` | 本体。デッキ構築・一人回し・友人と対戦のすべてが入った1枚のファイル |
+| `router.js` | 公開サイトで、画面ごとにURLを変える（メニュー `/UAvalut/`、デッキ一覧 `/UAvalut/decks`、デッキ構築 `/UAvalut/deck`、対戦 `/UAvalut/battle`）。ブラウザの「戻る」「進む」で画面が戻る。ダブルクリックで開いたときはURLを変えない |
+| `404.html` | 公開サイトで `/UAvalut/deck` などを直接開いたときに、`index.html` に読み直させて元の画面を開く |
 | `cards-data.js` | 全カードのデータ。`const CARD_DATA=[...]` の形式 |
 | `images/` | カード画像（WebP）。ファイル名はカード番号の `/` を `_` に置き換えたもの |
 | `Card_data_make/get_card.py` | 公式サイトからカードを取得し、WebPに変換して `images/` に入れるツール |
