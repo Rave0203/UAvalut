@@ -26,6 +26,12 @@ pub(crate) fn level() -> u8 {
     LEVEL.with(|l| l.get())
 }
 
+/// 実験用（level 8 だけ）: 環境変数 UA_EXP に含まれる語か。
+pub(crate) fn exp(name: &str) -> bool {
+    static E: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    level() == 8 && E.get_or_init(|| std::env::var("UA_EXP").unwrap_or_default()).split(',').any(|x| x == name)
+}
+
 /// rule-v2 の考え方で選んでいる最中か。
 fn legacy() -> bool {
     level() < 3
@@ -860,7 +866,7 @@ impl RuleAgent {
     /// 自分のターンの終わりまで4通り先読みし、相手のターンが始まるときの盤面の点数の平均が一番高いものを選ぶ。
     /// 相手のライフから出るトリガー（除去、レイド、アクティブ）への備えが、先読みの中で比べられる。
     fn attack_v4(s: &State, me: u8, legal: &[Action]) -> Action {
-        const SAMPLES: u64 = 4;
+        let samples: u64 = if exp("samp") { 8 } else { 4 };
         let mut best = (f32::MIN, Action::EndAttack);
         // 点数が同じならBPの高いキャラから（rule-v3 と同じ順）。
         // 【狙い撃ち】のアタック（相手のキャラを指定する）も候補に入れる（rule-v5）。
@@ -879,7 +885,7 @@ impl RuleAgent {
         }
         for a in order {
             let mut sum = 0.0;
-            for k in 0..SAMPLES {
+            for k in 0..samples {
                 let mut c = Self::fair_clone_both(s, me, k);
                 if c.step(&a).is_err() {
                     sum = f32::MIN;
@@ -922,11 +928,11 @@ impl RuleAgent {
     /// 自分のターンの途中の判断で、`opts` を1つずつ試し、ターンの終わりまでNPCの手で進めたときの点数が一番高いもの
     /// （同じなら前のもの）。両者の山札とライフを混ぜ直して2通りの合計で比べる（rule-v6）。
     fn best_of(s: &State, me: u8, opts: &[Action]) -> Action {
-        const SAMPLES: u64 = 2;
+        let samples: u64 = if exp("samp") { 4 } else { 2 };
         let mut best = (f32::MIN, opts[0].clone());
         for a in opts {
             let mut sum = 0.0;
-            for k in 0..SAMPLES {
+            for k in 0..samples {
                 let mut c = Self::fair_clone_both(s, me, k);
                 if c.step(a).is_err() {
                     sum = f32::MIN;
@@ -1089,8 +1095,46 @@ impl RuleAgent {
     fn search_main(s: &State, me: u8, depth: u32) -> (f32, Option<Action>) {
         let mut st = s.clone();
         let seed = s.turn as u64 * 7_919 + s.players[me as usize].hand.iter().map(|&c| c as u64 * 31).sum::<u64>();
+        let ndet: u64 = if exp("det5") { 5 } else if exp("det3") { 3 } else { 0 };
+        if depth > 0 && ndet > 0 {
+            // 実験: 山札の混ぜ方を3通り試し、1手目ごとの点数を合計して選ぶ。
+            let mut tot: Vec<(Action, f32)> = Vec::new();
+            let mut stop_sum = 0.0;
+            for k in 0..ndet {
+                let mut c = s.clone();
+                shuffle_deck(&mut c, me, &mut Rng::new(seed + k * 1_000_003));
+                let (stop, vals) = Self::root_values(&c, me, depth);
+                stop_sum += stop;
+                for (a, v) in vals {
+                    match tot.iter_mut().find(|(b, _)| *b == a) {
+                        Some(e) => e.1 += v,
+                        None => tot.push((a, v)),
+                    }
+                }
+            }
+            let mut best = (stop_sum, None);
+            for (a, v) in tot {
+                if v > best.0 + 0.01 * ndet as f32 {
+                    best = (v, Some(a));
+                }
+            }
+            return best;
+        }
         shuffle_deck(&mut st, me, &mut Rng::new(seed));
         Self::search_from(&st, me, depth)
+    }
+
+    /// 実験: 1手目ごとの点数（重複をまとめない）。
+    fn root_values(st: &State, me: u8, depth: u32) -> (f32, Vec<(Action, f32)>) {
+        let stop = Self::value(st, me);
+        let mut out = Vec::new();
+        for a in st.legal_actions().into_iter().filter(|a| *a != Action::EndMain) {
+            let Some((child, v)) = Self::try_main(st, me, &a) else { continue };
+            let at_main = matches!(child.decision, Decision::Main { player } if player == me) && !child.is_over();
+            let total = if at_main { Self::search_from(&child, me, depth - 1).0 } else { v };
+            out.push((a, total));
+        }
+        (stop, out)
     }
 
     fn search_from(st: &State, me: u8, depth: u32) -> (f32, Option<Action>) {
