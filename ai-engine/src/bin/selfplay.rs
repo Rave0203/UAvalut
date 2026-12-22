@@ -31,8 +31,6 @@ fn main() {
             "npc4" => Box::new(LegacyAgent(4)),
             "npc5" => Box::new(LegacyAgent(5)),
             "npc6" => Box::new(LegacyAgent(6)),
-            "npc7" => Box::new(LegacyAgent(7)),
-            "npc8" => Box::new(LegacyAgent(8)),
             "random" => Box::new(RandomAgent(Rng::new(seed))),
             other => panic!("知らない手の選び方: {other}（random、npc、npc2、npc3、npc4、npc5、npc6）"),
         }
