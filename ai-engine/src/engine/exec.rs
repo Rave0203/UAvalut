@@ -228,7 +228,7 @@ impl State {
                 let mut moves = Vec::new();
                 for (target, src) in list {
                     // レイドされていれば（一番上が別のカードになっていれば）退場しない（Q565）。
-                    if self.on_field(target) {
+                    if target != src && self.on_field(target) {
                         self.ko(target);
                     }
                     if self.on_field(src) && !moves.contains(&src) {
@@ -754,6 +754,10 @@ impl State {
             }
             Step::DelayedKoRetreat { from_step } => {
                 let targets = self.result(ctx, from_step).map_or(Vec::new(), |r| r.picked.clone());
+                if targets.is_empty() {
+                    // 1枚も選ばなくても、このキャラは移動する（ユーザー回答 2026-12-22）。自分を対象にした印で残す。
+                    self.players[ctrl as usize].delayed_ko.push((src, src));
+                }
                 for t in targets {
                     self.players[ctrl as usize].delayed_ko.push((t, src));
                 }
@@ -1746,7 +1750,11 @@ impl State {
                 let mut discard = None;
                 for cost in &ab.when.costs {
                     match cost {
-                        Cost::RestSelf => self.cards[card as usize].rested = true,
+                        Cost::RestSelf => {
+                            // 支払いの【レストにする】も「自分の効果でアクティブからレストになった」に含める（ユーザー回答 2026-12-22）。
+                            self.cards[card as usize].rested = true;
+                            self.cards[card as usize].rested_by_own = true;
+                        }
                         Cost::Discard { count, filter } => discard = Some((*count, filter)),
                         Cost::PayAp { amount } => self.pay_ap_by_effect(ctx, *amount),
                         Cost::KoSelf => self.ko(card),

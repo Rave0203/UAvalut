@@ -647,6 +647,23 @@ fn soifon_kos_at_the_next_opponent_turn_and_moves_to_energy() {
 }
 
 #[test]
+fn soifon_moves_to_energy_even_without_a_target() {
+    let mut t = T::new();
+    let soifon = t.add(SOIFON, 0, Area::Front);
+    let other = t.add(FILLER, 1, Area::Front);
+    t.start(Phase::Main);
+    t.go(Action::Activate { card: soifon, ability: 0 });
+    t.pick(&[]);
+    t.go(Action::EndMain);
+    t.go(Action::EndAttack);
+    t.go(Action::Continue);
+    assert_eq!(t.s.active, 1);
+    assert_eq!(t.area(other), Area::Front, "選んでいないので退場しない");
+    assert_eq!(t.area(soifon), Area::Energy, "1枚も選ばなくても砕蜂はエナジーLへ");
+    assert!(t.rested(soifon));
+}
+
+#[test]
 fn kirinji1_leaves_as_a_cost_and_fetches_from_trash() {
     let mut t = T::new();
     let k = t.add(KIRINJI1, 0, Area::Front);
