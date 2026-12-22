@@ -119,7 +119,7 @@ pip install maturin
 maturin develop --release
 ```
 
-これで、今の Python 環境から `import ua_engine` できるようになる。カードデータ（`data/cards.json`）はビルドしたフォルダから読むので、ビルドしたパソコンで、フォルダを動かさずに使う。
+これで、今の Python 環境から `import ua_engine` できるようになる。カードデータ（`data/cards.json` など）はビルドのときにエンジンへ埋め込むので、フォルダを動かしても使える。JSON を直したときは、もう一度 `maturin develop --release` でビルドする。
 
 ## 例
 

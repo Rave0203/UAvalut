@@ -439,3 +439,15 @@ fn check_expect(expect: &Expect, aliases: &HashSet<String>, label: &str) {
         check_expect(then, aliases, label);
     }
 }
+
+/// data/pools/ のファイルが、エンジンに埋め込む一覧（`data::POOLS_JSON`）にすべて入っている。
+#[test]
+fn pools_are_embedded() {
+    let on_disk: Vec<String> = ua_engine::card::card_files()
+        .iter()
+        .filter(|p| p.parent().is_some_and(|d| d.ends_with("pools")))
+        .map(|p| format!("pools/{}", p.file_name().unwrap().to_string_lossy()))
+        .collect();
+    let embedded: Vec<String> = ua_engine::data::POOLS_JSON.iter().map(|(n, _)| n.to_string()).collect();
+    assert_eq!(on_disk, embedded, "data/pools/ にファイルを足したら src/lib.rs の POOLS_JSON にも足す");
+}

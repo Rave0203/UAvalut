@@ -130,9 +130,9 @@ const MIN_DIFF: f64 = 0.02;
 
 static TABLE: OnceLock<Vec<Row>> = OnceLock::new();
 
-/// `data/mulligan.json` を読み込む。なければ空。
+/// 埋め込んだ `data/mulligan.json` を読み込む。読めなければ空。
 pub fn table() -> &'static [Row] {
-    TABLE.get_or_init(|| crate::load_json(&crate::engine_dir().join("data/mulligan.json")).unwrap_or_default())
+    TABLE.get_or_init(|| crate::parse_embedded("mulligan.json", crate::data::MULLIGAN_JSON).unwrap_or_default())
 }
 
 /// 引き直すかどうかの昔からの決まり: 必要エナジー1以下のキャラが2枚未満なら引き直す。
