@@ -8,14 +8,28 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde_json::Value;
-use ua_engine::card::{Ability, Card, CardFile, CardType, Color, Event, Static, Step, TriggerKind};
+use ua_engine::card::{Ability, Act, Card, CardFile, CardType, Color, Event, Static, Step, TriggerKind};
 use ua_engine::testcase::{CaseFile, Expect, ACTION_KINDS, CHECK_KINDS};
 use ua_engine::{engine_dir, load_json};
 
 fn load_cards() -> Vec<Card> {
-    let file: CardFile = load_json(&engine_dir().join("data/cards.json")).unwrap();
-    assert_eq!(file.schema, "ua-dsl/1");
-    file.cards
+    let mut cards = Vec::new();
+    for path in ua_engine::card::card_files() {
+        let file: CardFile = load_json(&path).unwrap();
+        assert_eq!(file.schema, "ua-dsl/1");
+        cards.extend(file.cards);
+    }
+    cards
+}
+
+/// カードプール（data/pools/ の pools）。
+fn load_pools() -> BTreeMap<String, Vec<String>> {
+    let mut pools = BTreeMap::new();
+    for path in ua_engine::card::card_files() {
+        let file: CardFile = load_json(&path).unwrap();
+        pools.extend(file.pools);
+    }
+    pools
 }
 
 /// シミュレーター本体の cards-data.js を読み、カード番号ごとの情報を返す。
@@ -70,20 +84,65 @@ fn gen_fix(no: &str) -> Option<u32> {
         ("UA40BT/REZ-1-078", 1),
         ("UA40BT/REZ-1-071", 1),
         ("UA40BT/REZ-1-094", 2),
+        // カードプール（effects-spec-pools.md の R）。画像の数に、条件付きの増加分（⊕）を足した数。
+        ("UA40BT/REZ-1-067", 1),
+        ("UA40BT/REZ-1-068", 1),
+        ("UA40BT/REZ-1-070", 2),
+        ("UA40BT/REZ-1-072", 1),
+        ("UA40BT/REZ-1-074", 1),
+        ("UA40BT/REZ-1-075", 1),
+        ("UA40BT/REZ-1-079", 2),
+        ("UA40BT/REZ-1-080", 2),
+        ("UA40BT/REZ-1-081", 1),
+        ("UA40BT/REZ-1-082", 2),
+        ("UA40BT/REZ-1-083", 1),
+        ("UA40BT/REZ-1-084", 1),
+        ("UA40BT/REZ-1-085", 1),
+        ("UA40BT/REZ-1-086", 2),
+        ("UA40BT/REZ-1-087", 1),
+        ("UA40BT/REZ-1-088", 2),
+        ("UA40BT/REZ-1-089", 2),
+        ("UA40BT/REZ-1-090", 1),
+        ("UA40BT/REZ-1-091", 1),
+        ("UA40BT/REZ-1-092", 1),
+        ("UA40BT/REZ-1-093", 1),
     ];
     FIXES.iter().find(|f| f.0 == no).map(|f| f.1)
 }
 
 /// 効果の中に、条件付きで発生エナジーを増やすものがあれば、その量。
+/// 常に働く効果のほか、このキャラ自身に「発生エナジー+」を与える形（【起動メイン】など）も数える（Q2532）。
 fn conditional_gen_bonus(abilities: &[Ability]) -> u8 {
-    abilities
+    let statics: u8 = abilities
         .iter()
         .flat_map(|a| &a.statics)
         .map(|s| match s {
             Static::GenEnergy { amount } => *amount,
             _ => 0,
         })
-        .sum()
+        .sum();
+    statics + abilities.iter().map(|a| granted_gen_to_self(&a.steps)).max().unwrap_or(0)
+}
+
+/// 処理の中で、このキャラ自身に与える「発生エナジー+」の量（いちばん大きいもの）。
+fn granted_gen_to_self(steps: &[Step]) -> u8 {
+    let mut best = 0;
+    for step in steps {
+        let n = match step {
+            Step::ActOn { target, acts, .. } if target.this => acts
+                .iter()
+                .map(|a| match a {
+                    Act::Grant { effect: Static::GenEnergy { amount } } => *amount,
+                    _ => 0,
+                })
+                .sum(),
+            Step::May { steps, .. } | Step::Group { steps, .. } | Step::MayPayAp { steps, .. } => granted_gen_to_self(steps),
+            Step::Choose { options, .. } => options.iter().map(|o| granted_gen_to_self(&o.steps)).max().unwrap_or(0),
+            _ => 0,
+        };
+        best = best.max(n);
+    }
+    best
 }
 
 #[test]
@@ -178,7 +237,9 @@ fn check_step_refs(steps: &[Step], ids: &mut HashSet<String>, label: &str) {
             | Step::LookTop { when, .. }
             | Step::ActOn { when, .. }
             | Step::ActivateAp { when, .. }
-            | Step::DeckTopToLife { when, .. } => when.as_ref(),
+            | Step::DeckTopToLife { when, .. }
+            | Step::HandToRemoved { when, .. }
+            | Step::Fetch { when, .. } => when.as_ref(),
             Step::Group { when, .. } => Some(when),
             _ => None,
         };
@@ -190,13 +251,19 @@ fn check_step_refs(steps: &[Step], ids: &mut HashSet<String>, label: &str) {
                 if let Some(r) = &target.from_step {
                     need(r, ids);
                 }
+                if let Some(ps) = target.bp_max_up.as_ref().and_then(|u| u.per_step.as_ref()) {
+                    need(&ps.step, ids);
+                }
                 for a in acts {
                     if let ua_engine::card::Act::Bp { per_step: Some(r), .. } = a {
                         need(r, ids);
                     }
                 }
             }
-            Step::Fetch { from_step: Some(r), .. } | Step::ReenterWithFaceDown { from_step: r } => need(r, ids),
+            Step::Fetch { from_step: Some(r), .. }
+            | Step::ReenterWithFaceDown { from_step: r }
+            | Step::DelayedKoRetreat { from_step: r }
+            | Step::Draw { per_step: Some(r), .. } => need(r, ids),
             _ => {}
         }
         let id = match step {
@@ -206,7 +273,10 @@ fn check_step_refs(steps: &[Step], ids: &mut HashSet<String>, label: &str) {
             | Step::Fetch { id, .. }
             | Step::Discard { id, .. }
             | Step::HandToDeckTop { id, .. }
-            | Step::TrashToRemoved { id, .. } => id.clone(),
+            | Step::TrashToRemoved { id, .. }
+            | Step::HandToRemoved { id, .. }
+            | Step::DeclareReveal { id, .. }
+            | Step::RevealTopToBottom { id, .. } => id.clone(),
             Step::May { id, .. } | Step::MayPayAp { id, .. } => Some(id.clone()),
             _ => None,
         };
@@ -250,8 +320,53 @@ fn decks_are_legal_and_known() {
             assert!(n <= 4, "{name}: 【{kind}】トリガーが {n} 枚（種類ごとに4枚まで）");
         }
     }
-    let unused: Vec<_> = cards.keys().filter(|no| !used.contains(*no)).collect();
-    assert!(unused.is_empty(), "どのデッキにも入っていないカード: {unused:?}");
+    let pooled: HashSet<String> = load_pools().into_values().flatten().collect();
+    let unused: Vec<_> = cards.keys().filter(|no| !used.contains(*no) && !pooled.contains(*no)).collect();
+    assert!(unused.is_empty(), "どのデッキにもカードプールにも入っていないカード: {unused:?}");
+}
+
+/// 再録で、言い回しだけが違い効果は同じカード（文を読み比べて確かめたもの）。
+const WORDING_ONLY: &[&str] = &[
+    "UA01DC/BLC-1-040", // 「1枚見て、山札の上か場外に置く」と「1枚見る。そのカードを〜置く」
+    "UA08ST/BLC-1-104", // 「相手に1ダメージ」と「相手プレイヤーに1ダメージ」
+    "EX07BT/BLC-2-050", // 「5枚見て、」と「5枚見る。その中から」
+];
+
+/// カードプールの番号は、どれも cards.json か data/pools/ に書かれている（再録の番号も含む）。
+/// また、プールの番号は cards-data.js の作品と色に合う。
+#[test]
+fn pools_are_complete() {
+    let cards = load_cards();
+    let mut known: HashMap<String, &Card> = HashMap::new();
+    for c in &cards {
+        known.insert(c.no.clone(), c);
+        for r in &c.reprints {
+            known.insert(r.clone(), c);
+        }
+    }
+    let sim = load_simulator_cards();
+    for (name, list) in load_pools() {
+        assert!(!list.is_empty(), "{name}: カードがありません");
+        let first = &sim[&list[0]];
+        let (work, color) = (first["work"].as_str().unwrap(), first["color"].as_str().unwrap());
+        for no in &list {
+            let card = known.get(no).unwrap_or_else(|| panic!("{name}: {no} の効果が書かれていません"));
+            let s = &sim[no];
+            assert_eq!(s["work"].as_str().unwrap(), work, "{name}: {no} の作品");
+            assert_eq!(s["color"].as_str().unwrap(), color, "{name}: {no} の色");
+            assert_eq!(s["name"].as_str().unwrap(), card.name, "{name}: {no} のカード名（再録の番号なら元のカードと同じ名前）");
+            if !WORDING_ONLY.contains(&no.as_str()) {
+                assert_eq!(s["eff"], sim[&card.no]["eff"], "{name}: {no} の効果文（再録の番号なら元のカードと同じ文）");
+            }
+        }
+        // 作品と色が同じカードは全部入っている（イラスト違い _p は除く）。
+        let all: Vec<&String> = sim
+            .iter()
+            .filter(|(no, s)| !no.contains("_p") && s["work"] == work && s["color"] == color)
+            .map(|(no, _)| no)
+            .collect();
+        assert_eq!(all.len(), list.len(), "{name}: プールの枚数が cards-data.js と合いません");
+    }
 }
 
 #[test]
@@ -323,4 +438,16 @@ fn check_expect(expect: &Expect, aliases: &HashSet<String>, label: &str) {
     if let Some(then) = &expect.then {
         check_expect(then, aliases, label);
     }
+}
+
+/// data/pools/ のファイルが、エンジンに埋め込む一覧（`data::POOLS_JSON`）にすべて入っている。
+#[test]
+fn pools_are_embedded() {
+    let on_disk: Vec<String> = ua_engine::card::card_files()
+        .iter()
+        .filter(|p| p.parent().is_some_and(|d| d.ends_with("pools")))
+        .map(|p| format!("pools/{}", p.file_name().unwrap().to_string_lossy()))
+        .collect();
+    let embedded: Vec<String> = ua_engine::data::POOLS_JSON.iter().map(|(n, _)| n.to_string()).collect();
+    assert_eq!(on_disk, embedded, "data/pools/ にファイルを足したら src/lib.rs の POOLS_JSON にも足す");
 }

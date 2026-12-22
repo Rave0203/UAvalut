@@ -47,6 +47,13 @@ impl State {
             Area::Under => !c.face_down,
             _ => false,
         };
+        // 「元々の効果を全て失う」は、場を離れた時の効果まで及ぶ（Q2333）。場を離れたあと、次に動いたときに消す。
+        if !matches!(from, Area::Front | Area::Energy) {
+            c.silenced = None;
+        }
+        if !matches!(area, Area::Front | Area::Energy) {
+            c.rested_by_own = false;
+        }
         c.area = area;
         c.known_in_deck = area == Area::Deck;
         c.public_in_deck = area == Area::Deck && from_public;
@@ -57,6 +64,8 @@ impl State {
             c.grants.clear();
             c.by_effect = false;
             c.move_lock = None;
+            c.bp_long = 0;
+            c.long_grants.clear();
         }
         if area != Area::Under {
             c.face_down = false;
@@ -99,6 +108,7 @@ impl State {
     pub(crate) fn leave_field(&mut self, id: CardId, to: Area) {
         let raided = self.is_raided(id);
         self.cards[id as usize].left_with_face_down = self.has_face_down(id);
+        self.cards[id as usize].left_raid_base = self.raid_base(id);
         let under = std::mem::take(&mut self.cards[id as usize].under);
         for u in under {
             self.cards[u as usize].area = Area::Stack;
@@ -242,8 +252,9 @@ impl State {
     pub(crate) fn for_each_static(&self, id: CardId, mut f: impl FnMut(&Static)) {
         let c = &self.cards[id as usize];
         let on_field = self.on_field(id);
+        let silenced = c.silenced.is_some() && on_field;
         for ab in &c.def.abilities {
-            if ab.when.event != Event::Continuous || ab.scope.is_some() {
+            if ab.when.event != Event::Continuous || ab.scope.is_some() || silenced {
                 continue;
             }
             let works = match ab.when.zone {
@@ -262,17 +273,59 @@ impl State {
         }
         if on_field {
             c.grants.iter().for_each(&mut f);
+            c.long_grants.iter().map(|(s, _)| s).for_each(&mut f);
+            if self.scoped_in_game {
+                self.for_each_scoped_static(id, &mut f);
+            }
+        }
+    }
+
+    /// 自分の場のほかのカード（自分も含む）の「自分の場の〜全ては」の効果で、このカードに働くもの（081）。
+    /// 「選ばれない」は untargetable_by_opp_char で別に見る（絞り込みにBPを使うので、ここで見ると BP の計算が回り続ける）。
+    fn for_each_scoped_static(&self, id: CardId, f: &mut impl FnMut(&Static)) {
+        let owner = self.cards[id as usize].owner;
+        let Some(line) = self.line_of(id) else { return };
+        let p = &self.players[owner as usize];
+        for &src in p.front.iter().chain(&p.energy) {
+            let sc = &self.cards[src as usize];
+            if !sc.def.has_scoped_statics || sc.silenced.is_some() {
+                continue;
+            }
+            for ab in &sc.def.abilities {
+                let Some(scope) = &ab.scope else { continue };
+                if ab.when.event != Event::Continuous || (ab.raid_only && !self.is_raided(src)) {
+                    continue;
+                }
+                if ab.statics.iter().all(|s| matches!(s, Static::Untargetable { .. })) {
+                    continue;
+                }
+                if scope.side == Some(Side::Opp) || !scope.zones.contains(&line) || (scope.exclude_self && src == id) {
+                    continue;
+                }
+                if scope.filter.bp_min.is_some() || scope.filter.bp_max.is_some() || !self.matches(id, &scope.filter) {
+                    continue;
+                }
+                if let Some(cond) = &ab.condition {
+                    if !self.cond(cond, owner, src) {
+                        continue;
+                    }
+                }
+                ab.statics.iter().filter(|s| !matches!(s, Static::Untargetable { .. })).for_each(&mut *f);
+            }
         }
     }
 
     /// 効果を含めた今のBP。
     pub fn bp(&self, id: CardId) -> i32 {
         let c = &self.cards[id as usize];
-        let mut bp = c.def.bp.unwrap_or(0) as i32 + c.bp_mod;
+        let mut bp = c.def.bp.unwrap_or(0) as i32 + c.bp_mod + c.bp_long;
         let raids = self.players[c.owner as usize].raids as i32;
         self.for_each_static(id, |s| match s {
             Static::Bp { amount } => bp += amount,
             Static::BpPerRaid { amount } => bp += amount * raids,
+            Static::BpPerFaceDown { amount } => {
+                bp += amount * c.under.iter().filter(|&&u| self.cards[u as usize].face_down).count() as i32
+            }
             _ => {}
         });
         bp
@@ -304,10 +357,25 @@ impl State {
     /// `player` のエナジーLのキャラが出す `color` のエナジーの合計。
     pub fn energy(&self, player: u8, color: Color) -> u32 {
         let mut total = 0;
-        for &id in &self.players[player as usize].energy {
+        let p = &self.players[player as usize];
+        let scoped_any =
+            self.scoped_in_game && p.front.iter().chain(&p.energy).any(|&c| self.cards[c as usize].def.has_scoped_statics);
+        let front: &[CardId] = if self.front_gen_in_game { &p.front } else { &[] };
+        for &id in p.energy.iter().chain(front) {
             let def = self.cards[id as usize].def;
             if def.color != color {
                 continue;
+            }
+            // フロントLのキャラは、「フロントLでもエナジーを発生させる」を持つときだけ（Q236）。
+            if self.cards[id as usize].area == Area::Front {
+                if !scoped_any && !def.has_gen_in_front {
+                    continue;
+                }
+                let mut gen_in_front = false;
+                self.for_each_static(id, |s| gen_in_front |= matches!(s, Static::GenInFront));
+                if !gen_in_front {
+                    continue;
+                }
             }
             total += def.gen.unwrap_or(0) as u32;
             self.for_each_static(id, |s| {
@@ -329,8 +397,14 @@ impl State {
         let c = &self.cards[id as usize];
         let mut down = 0u8;
         self.for_each_static(id, |s| {
-            if let Static::ReqDown { amount } = s {
-                down = down.saturating_add(*amount);
+            if let Static::ReqDown { amount, per_front_name } = s {
+                let k = match per_front_name {
+                    Some(n) => {
+                        self.players[c.owner as usize].front.iter().filter(|&&f| Self::has_name(self.cards[f as usize].def, n)).count() as u8
+                    }
+                    None => 1,
+                };
+                down = down.saturating_add(amount.saturating_mul(k));
             }
         });
         for e in &self.players[c.owner as usize].effects {
@@ -366,8 +440,8 @@ impl State {
             }
         });
         for e in &self.players[c.owner as usize].effects {
-            if let PlayerEffect::NextApDown { filter, amount } = e {
-                if self.matches(id, filter) {
+            if let PlayerEffect::NextApDown { filter, amount, raid_only, .. } = e {
+                if (raid || !*raid_only) && self.matches(id, filter) {
                     cost -= *amount as i32;
                     break;
                 }
@@ -481,6 +555,84 @@ impl State {
                 let def = self.cards[u.card as usize].def;
                 def.name == *name && def.req >= req_min.unwrap_or(0)
             }),
+            Condition::HandAtMost { count } => p.hand.len() <= *count as usize,
+            Condition::HandFewerThanOpp { by } => p.hand.len() + (*by as usize) <= self.players[1 - player as usize].hand.len(),
+            Condition::DiscardedByEffectAtLeast { count } => p.discarded_by_effect >= *count,
+            Condition::EnergyAtLeast { count, color } => {
+                let e = match color {
+                    Some(c) => self.energy(player, *c),
+                    None => [Color::Yellow, Color::Red, Color::Blue, Color::Green, Color::Purple].iter().map(|&c| self.energy(player, c)).sum(),
+                };
+                e >= *count as u32
+            }
+            Condition::OwnCountAtLeast { count, line, filter, exclude_self } => {
+                let lines: &[Line] = match line {
+                    Some(Line::Front) => &[Line::Front],
+                    Some(Line::Energy) => &[Line::Energy],
+                    None => &[Line::Front, Line::Energy],
+                };
+                let n = lines
+                    .iter()
+                    .flat_map(|&l| self.line(player, l))
+                    .filter(|&&id| {
+                        !(*exclude_self && id == source)
+                            && self.cards[id as usize].def.card_type == CardType::Character
+                            && self.matches(id, filter)
+                    })
+                    .count();
+                n >= *count as usize
+            }
+            Condition::SelfPlayedThisTurn => self.on_field(source) && self.cards[source as usize].played_turn == self.turn,
+            Condition::FirstAttackThisTurn => p.attacked.len() == 1,
+            Condition::DeckAtMost { count } => p.deck.len() <= *count as usize,
+            Condition::OwnCharsAll { filter, line } => p
+                .front
+                .iter()
+                .filter(|_| *line != Some(Line::Energy))
+                .chain(p.energy.iter().filter(|_| *line != Some(Line::Front)))
+                .filter(|&&id| self.cards[id as usize].def.card_type == CardType::Character)
+                .all(|&id| self.matches(id, filter)),
+            Condition::OtherLostBattleThisTurn => p.lost_battle.iter().any(|&c| c != source),
+            Condition::SelfRestedByOwnEffect => self.on_field(source) && self.cards[source as usize].rested_by_own,
+            Condition::PlayedFromDeckThisTurn => p.played_from_deck,
+            Condition::OppWeakenedAtLeast { count } => {
+                if self.weak_guard.replace(true) {
+                    return false;
+                }
+                let opp = &self.players[1 - player as usize];
+                let n = opp
+                    .front
+                    .iter()
+                    .filter(|&&id| {
+                        let def = self.cards[id as usize].def;
+                        def.card_type == CardType::Character && self.bp(id) < def.bp.unwrap_or(0) as i32
+                    })
+                    .count();
+                self.weak_guard.set(false);
+                n >= *count as usize
+            }
+            Condition::OppFieldHasColor { colors } => {
+                let opp = &self.players[1 - player as usize];
+                opp.front.iter().chain(&opp.energy).any(|&id| colors.contains(&self.cards[id as usize].def.color))
+            }
+            Condition::RemovedAtLeast { count, trait_, distinct } => {
+                let mut names: Vec<&str> = Vec::new();
+                let mut n = 0;
+                for &id in &p.removed {
+                    let def = self.cards[id as usize].def;
+                    if trait_.as_ref().is_some_and(|t| !def.traits.contains(t)) {
+                        continue;
+                    }
+                    if *distinct {
+                        if names.contains(&def.name.as_str()) {
+                            continue;
+                        }
+                        names.push(def.name.as_str());
+                    }
+                    n += 1;
+                }
+                n >= *count as usize
+            }
             Condition::UsedJustBeforeThis { name } => {
                 match p.used.iter().rposition(|u| u.card == source) {
                     Some(pos) if pos > 0 => self.cards[p.used[pos - 1].card as usize].def.name == *name,
@@ -501,13 +653,35 @@ impl State {
             || f.req_min.is_some_and(|r| def.req < r)
             || f.not_attacked.is_some_and(|na| self.players[self.cards[id as usize].owner as usize].attacked.contains(&id) == na)
             || f.color.is_some_and(|c| c != def.color)
-            || f.req_max.is_some_and(|r| def.req > r)
+            || (f.req_max_per_removed_trait.is_none() && f.req_max.is_some_and(|r| def.req > r))
             || f.ap_eq.is_some_and(|a| def.ap != a)
             || f.has_raid.is_some_and(|h| def.raid.is_some() != h)
             || f.raided.is_some_and(|r| self.is_raided(id) != r)
             || f.keyword.is_some_and(|k| !self.has_keyword(id, k))
+            || f.rested.is_some_and(|r| self.cards[id as usize].rested != r)
+            || f.gen_eq.is_some_and(|g| def.gen.unwrap_or(0) != g)
+            || f.no_trait.is_some_and(|n| def.traits.is_empty() != n)
+            || f.name_or_base.as_ref().is_some_and(|n| {
+                !Self::has_name(def, n) && !self.raid_base(id).is_some_and(|b| Self::has_name(self.cards[b as usize].def, n))
+            })
+            || (!f.any.is_empty() && !f.any.iter().any(|sub| self.matches(id, sub)))
+            || f.no_trigger.contains(&def.trigger.kind)
+            || f.not_name.as_ref().is_some_and(|n| Self::has_name(def, n))
         {
             return false;
+        }
+        if let Some(t) = &f.req_max_per_removed_trait {
+            let owner = self.cards[id as usize].owner as usize;
+            let mut names: Vec<&str> = Vec::new();
+            for &r in &self.players[owner].removed {
+                let d = self.cards[r as usize].def;
+                if d.traits.contains(t) && !names.contains(&d.name.as_str()) {
+                    names.push(d.name.as_str());
+                }
+            }
+            if def.req as usize > f.req_max.unwrap_or(0) as usize + names.len() {
+                return false;
+            }
         }
         if f.bp_min.is_some() || f.bp_max.is_some() {
             if def.card_type != CardType::Character {
@@ -521,12 +695,32 @@ impl State {
         true
     }
 
+    /// `def` のキャラが、ニアとカミナのように同じ場に並べない名前のせいで登場できないか。
+    pub fn excluded(&self, player: u8, def: &Card) -> bool {
+        let p = &self.players[player as usize];
+        let on_field = |name: &str| {
+            p.front.iter().chain(&p.energy).any(|&id| {
+                let c = &self.cards[id as usize];
+                Self::has_name(c.def, name) || c.under.iter().any(|&u| !self.cards[u as usize].face_down && Self::has_name(self.cards[u as usize].def, name))
+            })
+        };
+        if def.excludes.as_deref().is_some_and(on_field) {
+            return true;
+        }
+        p.front.iter().chain(&p.energy).any(|&id| self.cards[id as usize].def.excludes.as_deref().is_some_and(|n| Self::has_name(def, n)))
+    }
+
     /// 効果で選べるカード。
     pub(crate) fn candidates(&self, ctrl: u8, source: CardId, by_char: bool, t: &Target) -> Vec<CardId> {
+        self.candidates_plus(ctrl, source, by_char, t, 0)
+    }
+
+    /// `candidates` と同じ。BPの上限を、さらに `plus` 上げる（前の処理の枚数による引き上げ。2-057）。
+    pub(crate) fn candidates_plus(&self, ctrl: u8, source: CardId, by_char: bool, t: &Target, plus: u32) -> Vec<CardId> {
         let side = if t.side == Some(Side::Opp) { 1 - ctrl } else { ctrl };
         let mut filter = t.filter.clone();
         if let (Some(up), Some(base)) = (&t.bp_max_up, filter.bp_max) {
-            let mut m = base;
+            let mut m = base + plus;
             for case in &up.cases {
                 if self.cond(&case.cond, ctrl, source) {
                     m = m.max(case.value);
@@ -597,13 +791,26 @@ impl State {
                 if c.def.card_type != CardType::Character {
                     return false;
                 }
+                let name = self.cards[card as usize].def.name.as_str();
                 if !self.is_raided(id) {
-                    return c.def.raid.is_none() && (raid.can_onto(&c.def.name) || c.def.aliases.iter().any(|a| raid.can_onto(a)));
+                    return c.def.raid.is_none()
+                        && (raid.can_onto(&c.def.name) || c.def.aliases.iter().any(|a| raid.can_onto(a)) || self.hosts_raid(player, id, name));
                 }
                 // レイド状態の〈ラガン〉〈グレン〉の一番上を裏向きにして、そのレイド元にレイドする（Q2396）。
-                raid.flip_onto.iter().any(|n| Self::has_name(c.def, n)) && self.raid_base(id).is_some_and(|b| raid.can_onto(&self.cards[b as usize].def.name))
+                // レイド元が〈ロシウ〉でもよい（Q2398）。
+                raid.flip_onto.iter().any(|n| Self::has_name(c.def, n))
+                    && self.raid_base(id).is_some_and(|b| raid.can_onto(&self.cards[b as usize].def.name) || self.hosts_raid(player, b, name))
             })
             .collect()
+    }
+
+    /// `host` のカードが「自分の【レイド】を持つ〈name〉はこのキャラにレイドできる」を今持っているか（ロシウ）。
+    fn hosts_raid(&self, player: u8, host: CardId, name: &str) -> bool {
+        self.cards[host as usize].def.abilities.iter().any(|ab| {
+            ab.when.event == Event::Continuous
+                && ab.statics.iter().any(|s| matches!(s, Static::RaidHost { names } if names.iter().any(|n| n == name)))
+                && ab.condition.as_ref().is_none_or(|cond| self.cond(cond, player, host))
+        })
     }
 
     /// レイド状態のキャラのレイド元（一番下の表向きのカード）。
@@ -617,12 +824,21 @@ impl State {
     pub(crate) fn fire(&mut self, id: CardId, event: Event, from: Option<Line>, to: Option<Line>, raided: bool) {
         let c = &self.cards[id as usize];
         let (def, owner) = (c.def, c.owner);
+        if c.silenced.is_some() {
+            return;
+        }
         for ab in &def.abilities {
             if ab.when.event != event && !ab.when.also_on.contains(&event) {
                 continue;
             }
             if ab.raid_only && !raided {
                 continue;
+            }
+            // 「自分の黄のカードの効果で手札から場外に置かれた時」（016）。
+            if let Some(col) = ab.when.by_color {
+                if self.cards[id as usize].discarded_by != Some((owner, col)) {
+                    continue;
+                }
             }
             if event == Event::OnMoved
                 && (ab.when.from.is_some_and(|f| Some(f) != from) || ab.when.to.is_some_and(|t| Some(t) != to))

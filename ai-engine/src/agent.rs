@@ -632,7 +632,7 @@ impl RuleAgent {
             match c {
                 Cost::RestSelf if s.cards[card as usize].area == Area::Front => cost += Self::front_value(s, card),
                 Cost::RestSelf => {}
-                Cost::PayAp { .. } => return -1,
+                Cost::PayAp { .. } | Cost::KoSelf => return -1,
                 Cost::Discard { count, .. } => {
                     // 捨てたあとも手札が残るときだけ使う。
                     if pl.hand.len() <= *count as usize {
@@ -719,7 +719,8 @@ impl RuleAgent {
                     return Some(Action::Block { card: b });
                 }
                 // ライフが少ないときは、一番BPの低いキャラで受ける。
-                if pl.life.len() <= 2 {
+                // 「可能ならブロックしなければならない」ときも（Q1640）。
+                if pl.life.len() <= 2 || !legal.contains(&Action::NoBlock) {
                     if let Some(&b) = blockers.iter().min_by_key(|&&b| s.bp(b)) {
                         return Some(Action::Block { card: b });
                     }
@@ -763,6 +764,14 @@ impl RuleAgent {
                     }
                 }
                 YesNoFor::May { .. } | YesNoFor::PayAp { .. } | YesNoFor::ReplaceLeave { .. } => Action::Yes,
+                // 身代わり（4レイドラム）は、守るキャラのほうが必要エナジーが大きいときだけ。
+                YesNoFor::SubstituteKo { card, sub } => {
+                    if s.cards[*card as usize].def.req > s.cards[*sub as usize].def.req {
+                        Action::Yes
+                    } else {
+                        Action::No
+                    }
+                }
                 YesNoFor::RaidToFront { .. } => {
                     if pl.front.len() < LINE_MAX {
                         Action::Yes
@@ -1022,8 +1031,12 @@ impl RuleAgent {
         // 点数が同じなら（どちらでも負けると読めたときなど）、BPの低いキャラで受けるほうを選ぶ。
         let mut order: Vec<Action> = blockers.iter().map(|&card| Action::Block { card }).collect();
         order.sort_by_key(|a| if let Action::Block { card } = a { s.bp(*card) } else { 0 });
-        order.push(Action::NoBlock);
-        let mut best = (f32::MIN, Action::NoBlock);
+        let can_skip = legal.contains(&Action::NoBlock);
+        let fallback = if can_skip { Action::NoBlock } else { order.first().cloned().unwrap_or(Action::NoBlock) };
+        if can_skip {
+            order.push(Action::NoBlock);
+        }
+        let mut best = (f32::MIN, fallback);
         for a in order {
             let mut sum = 0.0;
             for k in 0..SAMPLES {
@@ -1465,7 +1478,7 @@ impl RuleAgent {
                 }
                 take(by(&|c| keep_value(s, c)))
             }
-            SelectFor::Discard
+            SelectFor::Discard { .. }
             | SelectFor::HandLimit
             | SelectFor::ActivateDiscard { .. }
             | SelectFor::HandToTop { .. }
@@ -1482,7 +1495,7 @@ impl RuleAgent {
                     _ => rest.first().map(|&card| Action::Select { card }),
                 }
             }
-            SelectFor::RaidTarget { .. } => take(rest.first().copied()),
+            SelectFor::RaidTarget { .. } | SelectFor::RaidOntoSelf { .. } => take(rest.first().copied()),
         }
     }
 }

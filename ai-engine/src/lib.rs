@@ -44,6 +44,14 @@ pub mod data {
     pub const DECKS_JSON: &str = include_str!("../data/decks.json");
     /// マリガン表（`data/mulligan.json`）。
     pub const MULLIGAN_JSON: &str = include_str!("../data/mulligan.json");
+    /// カードプール（`data/pools/*.json`。デッキ外のカードの効果）。名前の順に並べる。
+    pub const POOLS_JSON: &[(&str, &str)] = &[
+        ("pools/bleach.json", include_str!("../data/pools/bleach.json")),
+        ("pools/gurren.json", include_str!("../data/pools/gurren.json")),
+        ("pools/monogatari.json", include_str!("../data/pools/monogatari.json")),
+        ("pools/rezero.json", include_str!("../data/pools/rezero.json")),
+        ("pools/uma.json", include_str!("../data/pools/uma.json")),
+    ];
 }
 
 /// 埋め込んだJSONを型に変換する。失敗したらファイル名つきのエラー文を返す。

@@ -1,0 +1,626 @@
+{
+  "schema": "ua-dsl/1",
+  "note": "物語シリーズ 紫・黄のカードプール（デッキ最適化用）。読みの案は docs/effects-spec-pools.md。",
+  "pools": {
+    "yellow_monogatari": ["EX18BT/MGS-2-001", "EX18BT/MGS-2-002", "EX18BT/MGS-2-003", "EX18BT/MGS-2-004", "EX18BT/MGS-2-005", "EX18BT/MGS-2-006", "EX18BT/MGS-2-007", "EX18BT/MGS-2-008", "EX18BT/MGS-2-009", "EX18BT/MGS-2-010", "EX18BT/MGS-2-011", "EX18BT/MGS-2-012", "UA42BT/MGS-1-001", "UA42BT/MGS-1-002", "UA42BT/MGS-1-003", "UA42BT/MGS-1-004", "UA42BT/MGS-1-005", "UA42BT/MGS-1-006", "UA42BT/MGS-1-007", "UA42BT/MGS-1-008", "UA42BT/MGS-1-009", "UA42BT/MGS-1-010", "UA42BT/MGS-1-011", "UA42BT/MGS-1-012", "UA42BT/MGS-1-013", "UA42BT/MGS-1-014", "UA42BT/MGS-1-015", "UA42BT/MGS-1-016", "UA42BT/MGS-1-017", "UA42BT/MGS-1-018", "UA42BT/MGS-1-019", "UA42BT/MGS-1-020", "UA42BT/MGS-1-021", "UA42BT/MGS-1-022", "UA42BT/MGS-1-023", "UA42BT/MGS-1-024", "UA42BT/MGS-1-025", "UA42BT/MGS-1-026", "UA42BT/MGS-1-027", "UA42BT/MGS-1-028", "UA42BT/MGS-1-029", "UA42BT/MGS-1-030", "UA42BT/MGS-1-031", "UA42BT/MGS-1-032", "UA42BT/MGS-1-033", "UA42ST/MGS-1-110", "UA42ST/MGS-1-111"],
+    "purple_monogatari": ["EX18BT/MGS-2-013", "EX18BT/MGS-2-014", "EX18BT/MGS-2-015", "EX18BT/MGS-2-016", "EX18BT/MGS-2-017", "EX18BT/MGS-2-018", "EX18BT/MGS-2-019", "EX18BT/MGS-2-020", "EX18BT/MGS-2-021", "EX18BT/MGS-2-022", "EX18BT/MGS-2-023", "EX18BT/MGS-2-024", "UA42BT/MGS-1-034", "UA42BT/MGS-1-035", "UA42BT/MGS-1-036", "UA42BT/MGS-1-037", "UA42BT/MGS-1-038", "UA42BT/MGS-1-039", "UA42BT/MGS-1-040", "UA42BT/MGS-1-041", "UA42BT/MGS-1-042", "UA42BT/MGS-1-043", "UA42BT/MGS-1-044", "UA42BT/MGS-1-045", "UA42BT/MGS-1-046", "UA42BT/MGS-1-047", "UA42BT/MGS-1-048", "UA42BT/MGS-1-049", "UA42BT/MGS-1-050", "UA42BT/MGS-1-051", "UA42BT/MGS-1-052", "UA42BT/MGS-1-053", "UA42BT/MGS-1-054", "UA42BT/MGS-1-055", "UA42BT/MGS-1-056", "UA42BT/MGS-1-057", "UA42BT/MGS-1-058", "UA42BT/MGS-1-059", "UA42BT/MGS-1-060", "UA42BT/MGS-1-061", "UA42BT/MGS-1-062", "UA42BT/MGS-1-063", "UA42BT/MGS-1-064", "UA42BT/MGS-1-065", "UA42BT/MGS-1-066", "UA42BT/MGS-1-067", "UA42ST/MGS-1-035", "UA42ST/MGS-1-039", "UA42ST/MGS-1-041", "UA42ST/MGS-1-049", "UA42ST/MGS-1-054", "UA42ST/MGS-1-055", "UA42ST/MGS-1-056", "UA42ST/MGS-1-064", "UA42ST/MGS-1-067", "UA42ST/MGS-1-101", "UA42ST/MGS-1-102", "UA42ST/MGS-1-103", "UA42ST/MGS-1-104", "UA42ST/MGS-1-105", "UA42ST/MGS-1-106", "UA42ST/MGS-1-107", "UA42ST/MGS-1-108", "UA42ST/MGS-1-109"]
+  },
+  "cards": [
+    {
+      "no": "UA42BT/MGS-1-034", "name": "阿良々木 火憐", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "traits": ["ファイヤーシスターズ"],
+      "abilities": [
+        { "id": "req_down", "when": { "event": "CONTINUOUS", "zone": "HAND" }, "condition": { "type": "OPP_FIELD_HAS_COLOR", "colors": ["YELLOW", "RED"] }, "statics": [{ "kind": "REQ_DOWN", "amount": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42BT/MGS-1-035", "name": "阿良々木 暦", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "reprints": ["UA42ST/MGS-1-035"],
+      "abilities": [],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-036", "name": "阿良々木 暦", "type": "CHARACTER", "color": "PURPLE",
+      "req": 2, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [
+        { "id": "req_down", "when": { "event": "CONTINUOUS", "zone": "HAND" }, "condition": { "type": "OWN_FIELD_EMPTY" }, "statics": [{ "kind": "REQ_DOWN", "amount": 2 }] },
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "LOOK_TOP", "id": "look", "count": 5, "pick": { "min": 0, "max": 1, "filter": { "name": "キスショット・アセロラオリオン・ハートアンダーブレード", "bpMin": 5000, "bpMax": 5000 } }, "rest": "BOTTOM" }, { "op": "DISCARD", "count": 1, "if": { "step": "look", "picked": 1 } }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42BT/MGS-1-037", "name": "阿良々木 暦", "type": "CHARACTER", "color": "PURPLE",
+      "req": 2, "ap": 1, "bp": 2500, "gen": 1,
+      "abilities": [
+        { "id": "gen", "when": { "event": "CONTINUOUS" }, "condition": { "type": "SELF_ACTIVE" }, "statics": [{ "kind": "GEN_ENERGY", "amount": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42BT/MGS-1-038", "name": "阿良々木 暦", "type": "CHARACTER", "color": "PURPLE",
+      "req": 1, "ap": 1, "bp": 1500, "gen": 1,
+      "abilities": [
+        { "id": "on_ko", "when": { "event": "ON_KO" }, "steps": [{ "op": "LOOK_TOP", "id": "look", "count": 3, "pick": { "min": 0, "max": 1, "filter": { "names": ["阿良々木 暦", "忍野 忍", "キスショット・アセロラオリオン・ハートアンダーブレード"] } }, "rest": "BOTTOM" }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-039", "name": "阿良々木 暦", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "reprints": ["UA42ST/MGS-1-039"],
+      "abilities": [
+        { "id": "bp", "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [{ "type": "MY_TURN" }, { "type": "ANY", "of": [{ "type": "OWN_FIELD_HAS_NAME", "name": "キスショット・アセロラオリオン・ハートアンダーブレード" }, { "type": "OWN_FIELD_HAS_NAME", "name": "羽川 翼" }] }] }, "statics": [{ "kind": "BP", "amount": 1000 }] },
+        { "id": "on_ko", "when": { "event": "ON_KO" }, "steps": [{ "op": "FETCH", "id": "f", "from": ["TRASH"], "filter": { "name": "キスショット・アセロラオリオン・ハートアンダーブレード" }, "min": 0, "max": 1, "to": "HAND" }, { "op": "DISCARD", "count": 1, "if": { "step": "f", "picked": 1 } }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42BT/MGS-1-040", "name": "阿良々木 月火", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1000, "gen": 1,
+      "traits": ["ファイヤーシスターズ"],
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "GEN_ENERGY", "amount": 1 } }, { "act": "GRANT", "static": { "kind": "KO_AT_MAIN_END" } }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42BT/MGS-1-041", "name": "忍野 忍", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "reprints": ["UA42ST/MGS-1-041"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-042", "name": "忍野 忍", "type": "CHARACTER", "color": "PURPLE",
+      "req": 2, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "excludeSelf": true }, "do": [{ "act": "BP", "amount": 1000 }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-043", "name": "忍野 忍", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 500, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "excludeSelf": true }, "do": [{ "act": "BP", "amount": 1000 }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-044", "name": "忍野 忍", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3500, "gen": 1,
+      "abilities": [
+        { "id": "bp", "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [{ "type": "MY_TURN" }, { "type": "OWN_FIELD_HAS_NAME", "name": "阿良々木 暦" }] }, "statics": [{ "kind": "BP", "amount": 500 }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-045", "name": "忍野 忍", "type": "CHARACTER", "color": "PURPLE",
+      "req": 1, "ap": 1, "bp": 1500, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "LOOK_TOP", "id": "look", "count": 5, "pick": { "min": 0, "max": 1, "filter": { "names": ["キスショット・アセロラオリオン・ハートアンダーブレード", "阿良々木 暦"] } }, "rest": "BOTTOM" }, { "op": "DISCARD", "count": 1, "if": { "step": "look", "picked": 1 } }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-046", "name": "忍野 忍", "type": "CHARACTER", "color": "PURPLE",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "SELF_IN_ZONE", "zone": "FRONT" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "filter": { "name": "阿良々木 暦" } }, "do": [{ "act": "TO_HAND" }], "id": "b" }, { "op": "FIRE_KO_OF", "fromStep": "b" }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "BP", "amount": 1000 }], "if": { "step": "b", "done": true } }] }
+      ],
+      "trigger": { "kind": "COLOR", "steps": [{ "op": "FETCH", "from": ["TRASH"], "filter": { "type": "CHARACTER", "color": "PURPLE", "reqMax": 2, "apEq": 1 }, "min": 1, "max": 1, "to": "FRONT_ACTIVE" }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-047", "name": "忍野 忍", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "忍野 忍" },
+      "abilities": [
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [{ "op": "FETCH", "from": ["TRASH"], "filter": { "name": "阿良々木 暦", "color": "PURPLE", "reqMax": 2 }, "min": 0, "max": 1, "to": "FIELD_REST" }] },
+        { "id": "activate", "raidOnly": true, "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "SELF_IN_ZONE", "zone": "FRONT" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "name": "阿良々木 暦", "rested": false } }, "do": [{ "act": "REST" }], "id": "r" }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "KEYWORD", "keyword": "IMPACT", "value": 1 } }], "if": { "step": "r", "done": true } }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-048", "name": "忍野 メメ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1, "filter": { "bpMin": 4500 } }, "do": [{ "act": "BP", "amount": -4000 }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-049", "name": "忍野 メメ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "reprints": ["UA42ST/MGS-1-049"],
+      "abilities": [
+        { "id": "double_block", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "DOUBLE_BLOCK" }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-050", "name": "戦場ヶ原 ひたぎ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-051", "name": "戦場ヶ原 ひたぎ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "HAND_TO_DECK_TOP", "id": "h", "count": 1 }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "BP", "amount": 1000 }], "if": { "step": "h", "picked": 1 } }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-052", "name": "戦場ヶ原 ひたぎ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "abilities": [
+        { "id": "blocked", "when": { "event": "ON_BLOCKED" }, "steps": [{ "op": "DRAW", "count": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42BT/MGS-1-053", "name": "戦場ヶ原 ひたぎ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 2000, "gen": 2,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "FETCH", "id": "f", "from": ["TRASH"], "filter": { "names": ["阿良々木 暦", "羽川 翼"], "reqMax": 2 }, "min": 0, "max": 1, "to": "HAND" }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-057", "name": "羽川 翼", "type": "CHARACTER", "color": "PURPLE",
+      "req": 1, "ap": 1, "bp": 1500, "gen": 2,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "excludeSelf": true, "filter": { "reqMax": 1 } }, "do": [{ "act": "TO_HAND" }], "id": "back" }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "TO_HAND" }], "if": { "step": "back", "done": false } }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42BT/MGS-1-058", "name": "羽川 翼", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 2, "bp": 4000, "gen": 1,
+      "entersActive": true,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "DECLARE_REVEAL", "id": "r" }, { "op": "GROUP", "if": { "step": "r", "picked": 1 }, "steps": [{ "op": "MAY", "id": "d", "steps": [{ "op": "DRAW", "count": 1 }] }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-062", "name": "ドーナツ屋さん", "type": "FIELD", "color": "PURPLE",
+      "req": 1, "ap": 1, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "LOOK_TOP", "id": "look", "count": 3, "pick": { "min": 0, "max": 1, "filter": { "type": "CHARACTER" } }, "rest": "BOTTOM" }, { "op": "DISCARD", "count": 1, "if": { "step": "look", "pickedAny": { "type": "CHARACTER", "notName": "忍野 忍" } } }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-065", "name": "斜め77度の並びで泣く泣く嘶くナナハン7台難なく並べて長眺め", "type": "EVENT", "color": "PURPLE",
+      "req": 7, "ap": 1,
+      "abilities": [
+        { "id": "req_down", "when": { "event": "CONTINUOUS", "zone": "HAND" }, "statics": [{ "kind": "REQ_DOWN", "amount": 1, "perFrontName": "羽川 翼" }] },
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "LOOK_TOP", "count": 7, "pick": { "min": 0, "max": 3, "filter": { "name": "羽川 翼" } }, "rest": "BOTTOM" }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-066", "name": "ぱないの！", "type": "EVENT", "color": "PURPLE",
+      "req": 3, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "ACTIVATE_AP", "min": 0, "max": 2 }] }
+      ],
+      "trigger": { "kind": "FINAL", "steps": [{ "op": "DECK_TOP_TO_LIFE", "count": 1, "if": { "cond": { "type": "OWN_LIFE_AT_MOST", "count": 0 } } }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-067", "name": "妖刀心渡", "type": "EVENT", "color": "PURPLE",
+      "req": 4, "ap": 1,
+      "reprints": ["UA42ST/MGS-1-067"],
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "bpMax": 3000 }, "bpMaxUp": { "cases": [{ "cond": { "type": "ANY", "of": [{ "type": "OWN_FIELD_HAS_NAME", "name": "キスショット・アセロラオリオン・ハートアンダーブレード" }, { "type": "OWN_FIELD_HAS_NAME", "name": "忍野 忍" }] }, "value": 5000 }] } }, "do": [{ "act": "KO" }] }] }
+      ],
+      "trigger": { "kind": "SPECIAL", "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1 }, "do": [{ "act": "KO" }] }] }
+    },
+    {
+      "no": "UA42ST/MGS-1-101", "name": "阿良々木 暦", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "阿良々木 暦" },
+      "abilities": [
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "BP", "amount": 1000 }, { "act": "GRANT", "static": { "kind": "MUST_BE_BLOCKED" } }] }] },
+        { "id": "on_ko", "raidOnly": true, "when": { "event": "ON_KO" }, "condition": { "type": "OWN_FIELD_HAS_NAME", "name": "キスショット・アセロラオリオン・ハートアンダーブレード" }, "steps": [{ "op": "MAY", "id": "play", "steps": [{ "op": "PLAY_RAID_BASE", "state": "REST" }] }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    },
+    {
+      "no": "UA42ST/MGS-1-102", "name": "エピソード", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA42ST/MGS-1-103", "name": "キスショット・アセロラオリオン・ハートアンダーブレード", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "MAY", "id": "ko", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "excludeSelf": true }, "do": [{ "act": "KO" }], "id": "k" }, { "op": "DRAW", "count": 2, "if": { "step": "k", "done": true } }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA42ST/MGS-1-104", "name": "キスショット・アセロラオリオン・ハートアンダーブレード", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "abilities": [
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }] },
+        { "id": "on_ko", "when": { "event": "ON_KO" }, "steps": [{ "op": "FETCH", "id": "f", "from": ["TRASH"], "filter": { "name": "阿良々木 暦" }, "min": 0, "max": 1, "to": "HAND" }, { "op": "DISCARD", "count": 1, "if": { "step": "f", "picked": 1 } }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42ST/MGS-1-105", "name": "キスショット・アセロラオリオン・ハートアンダーブレード", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 5000, "gen": 2,
+      "abilities": [
+        { "id": "bp_down", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "BP_PER_FACE_DOWN", "amount": -1000 }] },
+        { "id": "impact", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT", "value": 1 }] },
+        { "id": "ally_win", "when": { "event": "ON_ALLY_BATTLE_WIN", "ally": { "name": "阿良々木 暦" } }, "steps": [{ "op": "MAY", "id": "trash", "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "FACE_DOWN_TO_TRASH" }] }] }] },
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "DECK_TOP_UNDER_FACE_DOWN", "count": 3 }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA42ST/MGS-1-106", "name": "ギロチンカッター", "type": "CHARACTER", "color": "PURPLE",
+      "req": 1, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [
+        { "id": "on_ko", "when": { "event": "ON_KO" }, "steps": [{ "op": "DRAW", "count": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42ST/MGS-1-107", "name": "ドラマツルギー", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "abilities": [
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA42ST/MGS-1-109", "name": "学習塾跡", "type": "FIELD", "color": "PURPLE",
+      "req": 0, "ap": 1, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "MILL", "min": 3, "max": 3 }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "EX18BT/MGS-2-013", "name": "阿良々木 暦", "type": "CHARACTER", "color": "PURPLE",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "abilities": [
+        { "id": "on_ko", "when": { "event": "ON_KO" }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 }, { "op": "GROUP", "if": { "cond": { "type": "MY_TURN" } }, "steps": [{ "op": "FETCH", "from": ["HAND"], "filter": { "name": "阿良々木 暦", "color": "PURPLE", "reqMax": 0, "type": "CHARACTER" }, "min": 0, "max": 1, "to": "FRONT_REST" }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX18BT/MGS-2-014", "name": "阿良々木 暦", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "abilities": [
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }] },
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "condition": { "type": "OWN_FIELD_HAS_NAME", "name": "キスショット・アセロラオリオン・ハートアンダーブレード" }, "steps": [{ "op": "DRAW", "count": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "EX18BT/MGS-2-015", "name": "忍野 忍", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 2500, "gen": 2,
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "ALL", "of": [{ "type": "OWN_CHARS_ALL", "filter": { "names": ["キスショット・アセロラオリオン・ハートアンダーブレード", "忍野 忍", "阿良々木 暦"] }, "line": "FRONT" }, { "type": "SELF_PLAYED_THIS_TURN" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "DISCARD", "count": 1, "id": "d", "min": 0 }, { "op": "GROUP", "if": { "step": "d", "picked": 1 }, "steps": [{ "op": "CHOOSE", "max": 2, "options": [{ "steps": [{ "op": "FETCH", "from": ["TRASH"], "filter": { "name": "阿良々木 暦" }, "min": 1, "max": 1, "to": "HAND" }, { "op": "DISCARD", "count": 2 }] }, { "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "filter": { "name": "阿良々木 暦" } }, "do": [{ "act": "GRANT", "static": { "kind": "UNBLOCKABLE_BY", "filter": { "bpMax": 3000 } } }] }] }, { "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "bpMin": 1500 } }, "do": [{ "act": "BP", "amount": -1000 }] }] }] }] }, { "op": "GROUP", "if": { "step": "d", "pickedMax": 0 }, "steps": [{ "op": "CHOOSE", "max": 1, "options": [{ "steps": [{ "op": "FETCH", "from": ["TRASH"], "filter": { "name": "阿良々木 暦" }, "min": 1, "max": 1, "to": "HAND" }, { "op": "DISCARD", "count": 2 }] }, { "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "filter": { "name": "阿良々木 暦" } }, "do": [{ "act": "GRANT", "static": { "kind": "UNBLOCKABLE_BY", "filter": { "bpMax": 3000 } } }] }] }, { "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "bpMin": 1500 } }, "do": [{ "act": "BP", "amount": -1000 }] }] }] }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX18BT/MGS-2-016", "name": "忍野 メメ", "type": "CHARACTER", "color": "PURPLE",
+      "req": 3, "ap": 1, "bp": 2000, "gen": 2,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "condition": { "type": "SELF_IN_ZONE", "zone": "ENERGY" }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }] }] },
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "bpMin": 5000 } }, "do": [{ "act": "BP", "amount": -1000 }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX18BT/MGS-2-017", "name": "キスショット・アセロラオリオン・ハートアンダーブレード", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 2, "bp": 5000, "gen": 2,
+      "abilities": [
+        { "id": "block_win", "when": { "event": "ON_BLOCK_WIN" }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "KO" }] }, { "op": "FETCH", "id": "f", "from": ["TRASH"], "filter": { "name": "忍野 忍", "reqMax": 1 }, "min": 0, "max": 1, "to": "HAND" }] },
+        { "id": "revive", "when": { "event": "ACTIVATE_MAIN", "zone": "TRASH" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "filter": { "name": "阿良々木 暦", "bpMin": 4000 } }, "do": [{ "act": "KO" }], "id": "k" }, { "op": "GROUP", "if": { "step": "k", "done": true }, "steps": [{ "op": "PLAY_THIS", "state": "REST" }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "EX18BT/MGS-2-018", "name": "死屍累 生死郎", "type": "CHARACTER", "color": "PURPLE",
+      "req": 4, "ap": 2, "bp": 4000, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "condition": { "type": "ANY", "of": [{ "type": "OWN_FIELD_HAS_NAME", "name": "キスショット・アセロラオリオン・ハートアンダーブレード" }, { "type": "OWN_FIELD_HAS_NAME", "name": "忍野 忍" }] }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }] }] },
+        { "id": "on_ko", "when": { "event": "ON_KO" }, "steps": [{ "op": "FETCH", "id": "f", "from": ["TRASH"], "filter": { "name": "妖刀心渡" }, "min": 0, "max": 1, "to": "HAND" }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-002", "name": "阿良々木 暦", "type": "CHARACTER", "color": "YELLOW",
+      "req": 4, "ap": 2, "bp": 4000, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "LOOK_TOP", "id": "look", "count": 5, "pick": { "min": 0, "max": 2, "filter": { "names": ["解呪の儀式", "神原 駿河", "千石 撫子"] } }, "rest": "BOTTOM" }] },
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN" }, "condition": { "type": "KO_THIS_TURN", "name": "蛇切縄" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "ACTIVATE" }] }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-003", "name": "斧乃木 余接", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-004", "name": "貝木 泥舟", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 1000, "gen": 1,
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "GRANT", "static": { "kind": "GEN_ENERGY", "amount": 1 } }, { "act": "GRANT", "static": { "kind": "KO_AT_MAIN_END" } }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42BT/MGS-1-005", "name": "影縫 余弦", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "abilities": [
+        { "id": "req_down", "when": { "event": "CONTINUOUS", "zone": "HAND" }, "condition": { "type": "OPP_FIELD_HAS_COLOR", "colors": ["PURPLE", "RED"] }, "statics": [{ "kind": "REQ_DOWN", "amount": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42BT/MGS-1-006", "name": "神原 駿河", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-007", "name": "神原 駿河", "type": "CHARACTER", "color": "YELLOW",
+      "req": 1, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [
+        { "id": "bp", "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [{ "type": "MY_TURN" }, { "type": "OWN_FIELD_HAS_NAME", "name": "千石 撫子" }] }, "statics": [{ "kind": "BP", "amount": 1000 }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-008", "name": "神原 駿河", "type": "CHARACTER", "color": "YELLOW",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "FETCH", "id": "f", "from": ["TRASH"], "filter": { "any": [{ "name": "解呪の儀式" }, { "name": "千石 撫子", "reqMax": 1 }] }, "min": 0, "max": 1, "to": "HAND" }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42BT/MGS-1-010", "name": "千石 撫子", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 2000, "gen": 1,
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42BT/MGS-1-011", "name": "千石 撫子", "type": "CHARACTER", "color": "YELLOW",
+      "req": 1, "ap": 1, "bp": 1500, "gen": 2,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1, "excludeSelf": true, "filter": { "reqMax": 1 } }, "do": [{ "act": "TO_HAND" }], "id": "back" }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "TO_HAND" }], "if": { "step": "back", "done": false } }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42BT/MGS-1-016", "name": "羽川 翼", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 2500, "gen": 1,
+      "abilities": [
+        { "id": "gen", "when": { "event": "CONTINUOUS" }, "condition": { "type": "SELF_ACTIVE" }, "statics": [{ "kind": "GEN_ENERGY", "amount": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42BT/MGS-1-017", "name": "羽川 翼", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 2500, "gen": 1,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "PLAY_FROM_HAND", "min": 0, "max": 1, "state": "REST", "filter": { "type": "CHARACTER", "color": "YELLOW", "reqMax": 2 } }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-018", "name": "阿良々木 火憐", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "traits": ["ファイヤーシスターズ"],
+      "abilities": [],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-019", "name": "阿良々木 火憐", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "traits": ["ファイヤーシスターズ"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "filter": { "trait": "ファイヤーシスターズ" } }, "do": [{ "act": "MOVE_LINE" }] }] }
+      ],
+      "trigger": { "kind": "COLOR", "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1 }, "do": [{ "act": "REST" }, { "act": "FREEZE" }] }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-020", "name": "阿良々木 火憐", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "traits": ["ファイヤーシスターズ"],
+      "abilities": [
+        { "id": "step", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "STEP" }] },
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "DRAW", "count": 1 }, { "op": "DISCARD", "count": 1 }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-021", "name": "阿良々木 火憐", "type": "CHARACTER", "color": "YELLOW",
+      "req": 4, "ap": 1, "bp": 4000, "gen": 1,
+      "raid": { "onto": "阿良々木 火憐" },
+      "traits": ["ファイヤーシスターズ"],
+      "abilities": [
+        { "id": "step", "raidOnly": true, "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "STEP" }] },
+        { "id": "swap", "raidOnly": true, "when": { "event": "ON_ALLY_ATTACK_END_LOST" }, "condition": { "type": "ALL", "of": [{ "type": "MY_TURN" }, { "type": "SELF_IN_ZONE", "zone": "ENERGY" }] }, "steps": [{ "op": "MAY", "id": "swap", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "trait": "ファイヤーシスターズ" } }, "do": [{ "act": "SWAP_WITH_SOURCE" }] }] }] },
+        { "id": "on_play", "raidOnly": true, "when": { "event": "ON_PLAY" }, "steps": [{ "op": "PLAY_FROM_HAND", "min": 0, "max": 1, "state": "REST", "filter": { "trait": "ファイヤーシスターズ", "reqMax": 3, "apEq": 1 } }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-022", "name": "阿良々木 月火", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 1000, "gen": 1,
+      "traits": ["ファイヤーシスターズ"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "excludeSelf": true, "filter": { "trait": "ファイヤーシスターズ" } }, "do": [{ "act": "BP", "amount": 1000 }] }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-023", "name": "阿良々木 月火", "type": "CHARACTER", "color": "YELLOW",
+      "req": 1, "ap": 1, "bp": 2000, "gen": 1,
+      "traits": ["ファイヤーシスターズ"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "LOOK_TOP", "id": "look", "count": 3, "pick": { "min": 0, "max": 1, "filter": { "trait": "ファイヤーシスターズ" } }, "rest": "BOTTOM" }, { "op": "DISCARD", "count": 1, "if": { "step": "look", "picked": 1 } }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42BT/MGS-1-024", "name": "阿良々木 月火", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 1,
+      "traits": ["ファイヤーシスターズ"],
+      "abilities": [
+        { "id": "on_attack", "when": { "event": "ON_ATTACK" }, "steps": [{ "op": "MAY", "id": "draw", "steps": [{ "op": "DRAW", "count": 1 }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "UA42BT/MGS-1-025", "name": "阿良々木 月火", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 2, "bp": 3500, "gen": 1,
+      "traits": ["ファイヤーシスターズ"],
+      "entersActive": true,
+      "abilities": [
+        { "id": "on_attack", "when": { "event": "ON_ATTACK" }, "limit": { "oncePerTurn": true }, "steps": [{ "op": "DISCARD", "count": 1, "id": "d", "min": 0 }, { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "excludeSelf": true, "filter": { "trait": "ファイヤーシスターズ" } }, "do": [{ "act": "ACTIVATE" }], "if": { "step": "d", "picked": 1 } }] },
+        { "id": "on_ko", "when": { "event": "ON_KO" }, "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+      ],
+      "trigger": { "kind": "GET", "steps": [{ "op": "ADD_THIS_TO_HAND" }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-026", "name": "神原駿河の部屋", "type": "FIELD", "color": "YELLOW",
+      "req": 0, "ap": 1, "gen": 1,
+      "abilities": [
+        { "id": "activate", "when": { "event": "ACTIVATE_MAIN", "costs": [{ "cost": "REST_SELF" }] }, "steps": [{ "op": "MILL", "min": 1, "max": 1 }] },
+        { "id": "on_ko", "when": { "event": "ON_KO" }, "steps": [{ "op": "FETCH", "id": "f", "from": ["TRASH"], "filter": { "name": "神原 駿河" }, "min": 0, "max": 1, "to": "HAND" }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-028", "name": "起きろオオオーッ兄ちゃんッ", "type": "EVENT", "color": "YELLOW",
+      "req": 3, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "ACTIVATE_AP", "min": 0, "max": 2 }] }
+      ],
+      "trigger": { "kind": "FINAL", "steps": [{ "op": "DECK_TOP_TO_LIFE", "count": 1, "if": { "cond": { "type": "OWN_LIFE_AT_MOST", "count": 0 } } }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-030", "name": "栂の木二中のファイヤーシスターズ", "type": "EVENT", "color": "YELLOW",
+      "req": 3, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "bpMax": 2000 }, "bpMaxUp": { "cases": [{ "cond": { "type": "ANY", "of": [{ "type": "OWN_FIELD_HAS_NAME", "name": "阿良々木 火憐" }, { "type": "OWN_FIELD_HAS_NAME", "name": "阿良々木 月火" }] }, "value": 4000 }, { "cond": { "type": "ALL", "of": [{ "type": "OWN_FIELD_HAS_NAME", "name": "阿良々木 火憐" }, { "type": "OWN_FIELD_HAS_NAME", "name": "阿良々木 月火" }] }, "value": 5000 }] } }, "do": [{ "act": "KO" }] }] }
+      ],
+      "trigger": { "kind": "SPECIAL", "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 1, "max": 1 }, "do": [{ "act": "KO" }] }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-031", "name": "歯磨き", "type": "EVENT", "color": "YELLOW",
+      "req": 3, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT"], "min": 1, "max": 1, "filter": { "name": "阿良々木 火憐", "rested": false } }, "do": [{ "act": "REST" }], "id": "r" }, { "op": "DRAW", "count": 3, "if": { "step": "r", "done": true } }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "UA42BT/MGS-1-032", "name": "プラチナむかつく", "type": "EVENT", "color": "YELLOW",
+      "req": 3, "ap": 1,
+      "abilities": [
+        { "id": "event", "when": { "event": "EVENT_USE" }, "steps": [{ "op": "PLAY_FROM_HAND", "min": 0, "max": 1, "state": "ACTIVE", "filter": { "trait": "ファイヤーシスターズ", "reqMax": 3, "apEq": 1 } }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "EX18BT/MGS-2-002", "name": "神原 駿河", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 2500, "gen": 2,
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "condition": { "type": "OWN_FIELD_HAS_NAME", "name": "千石 撫子" }, "steps": [{ "op": "DRAW", "count": 1 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "EX18BT/MGS-2-004", "name": "千石 撫子", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "abilities": [
+        { "id": "step", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "STEP" }] },
+        { "id": "bp", "when": { "event": "CONTINUOUS" }, "condition": { "type": "ALL", "of": [{ "type": "MY_TURN" }, { "type": "KO_THIS_TURN", "name": "蛇切縄" }] }, "statics": [{ "kind": "BP", "amount": 1000 }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "EX18BT/MGS-2-006", "name": "阿良々木 火憐", "type": "CHARACTER", "color": "YELLOW",
+      "req": 1, "ap": 1, "bp": 1000, "gen": 1,
+      "traits": ["ファイヤーシスターズ"],
+      "abilities": [
+        { "id": "lost", "when": { "event": "ON_ALLY_ATTACK_END_LOST" }, "condition": { "type": "SELF_ACTIVE" }, "steps": [{ "op": "MAY", "id": "rest", "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "REST" }], "id": "r" }, { "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "excludeSelf": true, "filter": { "trait": "ファイヤーシスターズ" } }, "do": [{ "act": "BP", "amount": 1000 }], "if": { "step": "r", "done": true } }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX18BT/MGS-2-007", "name": "阿良々木 火憐", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 1500, "gen": 1,
+      "traits": ["ファイヤーシスターズ"],
+      "abilities": [
+        { "id": "on_play", "when": { "event": "ON_PLAY" }, "steps": [{ "op": "DISCARD", "count": 1, "id": "d", "min": 0 }, { "op": "GROUP", "if": { "step": "d", "picked": 1 }, "steps": [{ "op": "LOOK_TOP", "count": 1, "pick": { "min": 0, "max": 1, "filter": {}, "to": "TOP" }, "rest": "BOTTOM" }, { "op": "DRAW", "count": 1 }] }] }
+      ],
+      "trigger": { "kind": "DRAW", "steps": [{ "op": "DRAW", "count": 1 }] }
+    },
+    {
+      "no": "EX18BT/MGS-2-008", "name": "阿良々木 火憐", "type": "CHARACTER", "color": "YELLOW",
+      "req": 2, "ap": 1, "bp": 3000, "gen": 1,
+      "traits": ["ファイヤーシスターズ"],
+      "abilities": [
+        { "id": "on_attack", "when": { "event": "ON_ATTACK" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 0, "max": 1, "excludeSelf": true, "filter": { "trait": "ファイヤーシスターズ" } }, "do": [{ "act": "BP", "amount": 1000 }] }, { "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "BP", "amount": 1000 }], "if": { "cond": { "type": "OTHER_LOST_BATTLE_THIS_TURN" } } }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "EX18BT/MGS-2-009", "name": "阿良々木 月火", "type": "CHARACTER", "color": "YELLOW",
+      "req": 0, "ap": 1, "bp": 500, "gen": 1,
+      "traits": ["ファイヤーシスターズ"],
+      "abilities": [
+        { "id": "on_ko", "when": { "event": "ON_KO" }, "steps": [{ "op": "DRAW", "count": 1 }] }
+      ],
+      "trigger": { "kind": "ACTIVE", "steps": [{ "op": "ACT_ON", "target": { "side": "OWN", "zones": ["FRONT", "ENERGY"], "min": 1, "max": 1 }, "do": [{ "act": "ACTIVATE" }, { "act": "BP", "amount": 3000 }] }] }
+    },
+    {
+      "no": "EX18BT/MGS-2-010", "name": "阿良々木 月火", "type": "CHARACTER", "color": "YELLOW",
+      "req": 3, "ap": 1, "bp": 3000, "gen": 2,
+      "traits": ["ファイヤーシスターズ"],
+      "abilities": [
+        { "id": "nullify", "when": { "event": "CONTINUOUS" }, "statics": [{ "kind": "KEYWORD", "keyword": "IMPACT_NULLIFY" }] },
+        { "id": "attack_end_move", "when": { "event": "END_OF_OWN_ATTACK_PHASE" }, "condition": { "type": "SELF_IN_ZONE", "zone": "ENERGY" }, "steps": [{ "op": "MAY", "id": "move", "steps": [{ "op": "ACT_ON", "target": { "self": true }, "do": [{ "act": "MOVE_LINE" }] }] }] }
+      ],
+      "trigger": { "kind": "NONE", "steps": [] }
+    },
+    {
+      "no": "EX18BT/MGS-2-011", "name": "阿良々木 月火", "type": "CHARACTER", "color": "YELLOW",
+      "req": 4, "ap": 1, "bp": 2500, "gen": 1,
+      "raid": { "onto": "阿良々木 月火" },
+      "traits": ["ファイヤーシスターズ"],
+      "abilities": [
+        { "id": "blocked", "when": { "event": "ON_BLOCKED" }, "steps": [{ "op": "DRAW", "count": 1 }] },
+        { "id": "unblocked", "raidOnly": true, "when": { "event": "ON_UNBLOCKED" }, "steps": [{ "op": "ACT_ON", "target": { "side": "OPP", "zones": ["FRONT"], "min": 0, "max": 1 }, "do": [{ "act": "REST" }] }] },
+        { "id": "on_ko", "raidOnly": true, "when": { "event": "ON_KO" }, "steps": [{ "op": "PLAY_THIS", "state": "REST" }] }
+      ],
+      "trigger": { "kind": "RAID", "steps": [{ "op": "TRIGGER_RAID" }] }
+    }
+  ]
+}

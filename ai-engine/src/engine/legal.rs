@@ -30,27 +30,43 @@ impl State {
                     let opp_front = &self.players[1 - *player as usize].front;
                     for &c in p.front.iter().chain(&p.energy) {
                         let inst = &self.cards[c as usize];
-                        if inst.rested || inst.def.card_type != CardType::Character {
+                        if inst.rested || inst.def.card_type != CardType::Character || inst.silenced.is_some() {
                             continue;
                         }
                         // エナジーLからは、エナジーLからアタックできるキャラだけ（3ヨーコ）。
                         if inst.area == Area::Energy && !self.has_keyword(c, Keyword::AttackFromEnergy) {
                             continue;
                         }
+                        let mut cannot = false;
+                        self.for_each_static(c, |s| cannot |= matches!(s, Static::CannotAttack));
+                        if cannot {
+                            continue;
+                        }
                         v.push(Action::Attack { card: c });
                         if self.has_keyword(c, Keyword::Snipe) {
-                            v.extend(opp_front.iter().map(|&target| Action::Snipe { card: c, target }));
+                            let mut below = i32::MAX;
+                            self.for_each_static(c, |s| {
+                                if let Static::SnipeBpBelow { amount } = s {
+                                    below = below.min(*amount);
+                                }
+                            });
+                            v.extend(opp_front.iter().filter(|&&t| self.bp(t) < below).map(|&target| Action::Snipe { card: c, target }));
                         }
                     }
                 }
                 v.push(Action::EndAttack);
             }
             Decision::Block { player, attacker } => {
-                v.push(Action::NoBlock);
                 for &c in &self.players[*player as usize].front {
-                    if !self.cards[c as usize].rested && self.can_block(*attacker, c) {
+                    if !self.cards[c as usize].rested && self.cards[c as usize].silenced.is_none() && self.can_block(*attacker, c) {
                         v.push(Action::Block { card: c });
                     }
+                }
+                // 「可能ならブロックしなければならない」（Q1640）。
+                let mut must = false;
+                self.for_each_static(*attacker, |s| must |= matches!(s, Static::MustBeBlocked));
+                if !must || v.is_empty() {
+                    v.insert(0, Action::NoBlock);
                 }
             }
             Decision::PickLife { defender, .. } => {
@@ -153,6 +169,7 @@ impl State {
                 continue;
             }
             match def.card_type {
+                CardType::Character if self.excluded(player, def) => {}
                 CardType::Character => {
                     v.push(Action::Play { card: c, line: Line::Front });
                     v.push(Action::Play { card: c, line: Line::Energy });
@@ -185,6 +202,9 @@ impl State {
                 if ab.raid_only && !self.is_raided(c) {
                     continue;
                 }
+                if self.cards[c as usize].silenced.is_some() && !in_trash {
+                    continue;
+                }
                 match ab.when.zone {
                     Some(Zone::Front) if self.cards[c as usize].area != Area::Front => continue,
                     Some(Zone::Energy) if self.cards[c as usize].area != Area::Energy => continue,
@@ -207,6 +227,7 @@ impl State {
                         p.hand.iter().filter(|&&h| self.matches(h, filter)).count() >= *count as usize
                     }
                     Cost::PayAp { amount } => p.ap_active >= *amount,
+                    Cost::KoSelf => self.on_field(c),
                 });
                 let by_char = def.card_type == CardType::Character;
                 if payable && self.targets_ready(player, c, by_char, &ab.steps) {

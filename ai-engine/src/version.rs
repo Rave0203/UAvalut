@@ -27,14 +27,17 @@ pub fn current() -> Version {
     }
 }
 
-/// 埋め込んだ3つのJSONの目印（FNV-1a、64ビット、16進16桁）。改行の違い（CRLF）は無視する。
+/// 埋め込んだJSON（カード・デッキ・マリガン表・カードプール）の目印（FNV-1a、64ビット、16進16桁）。改行の違い（CRLF）は無視する。
 pub fn data_hash() -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for (name, text) in [
         ("cards.json", crate::data::CARDS_JSON),
         ("decks.json", crate::data::DECKS_JSON),
         ("mulligan.json", crate::data::MULLIGAN_JSON),
-    ] {
+    ]
+    .into_iter()
+    .chain(crate::data::POOLS_JSON.iter().copied())
+    {
         for b in name.bytes().chain([0]).chain(text.bytes().filter(|&b| b != b'\r')).chain([0]) {
             h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
         }
