@@ -10,7 +10,7 @@
 (function(){
   var p = location.pathname.replace(/\/$/, ''), i = p.lastIndexOf('/');   // 末尾の / は外して見る（/UAvalut/deck/ も開ける）
   var last = p.slice(i + 1);
-  if(['decks', 'deck', 'battle'].indexOf(last) >= 0 && location.search.indexOf('route=') < 0){
+  if(['decks', 'deck', 'battle', 'npc'].indexOf(last) >= 0 && location.search.indexOf('route=') < 0){
     location.replace(p.slice(0, i + 1) + '?route=' + encodeURIComponent(last) + location.hash);
   }
 })();

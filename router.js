@@ -1,6 +1,6 @@
 /* ================= 画面ごとのURL =================
  * 画面を切り替えるたびに URL を変える（メニュー /UAvalut/、デッキ一覧 /UAvalut/decks、
- * デッキ構築 /UAvalut/deck、対戦 /UAvalut/battle）。ブラウザの「戻る」「進む」で画面が戻る。
+ * デッキ構築 /UAvalut/deck、対戦 /UAvalut/battle、NPCデッキ /UAvalut/npc）。ブラウザの「戻る」「進む」で画面が戻る。
  * index.html の showScreen を包むだけで、画面の中身は変えない。
  * GitHub Pages で /UAvalut/deck を直接開くと 404.html が出るので、404.html が
  * /UAvalut/?route=deck に読み直させ、ここで元の URL と画面に戻す。
@@ -8,8 +8,8 @@
 (function(){
   if(location.protocol === 'file:') return;
 
-  const PATH_OF = { menu:'', decklist:'decks', builder:'deck', battle:'battle' };   // 画面 → URL の最後
-  const SCREEN_OF = { '':'menu', 'index.html':'menu', decks:'decklist', deck:'builder', battle:'battle' };
+  const PATH_OF = { menu:'', decklist:'decks', builder:'deck', battle:'battle', npclist:'npc', npcedit:'npc' };   // 画面 → URL の最後
+  const SCREEN_OF = { '':'menu', 'index.html':'menu', decks:'decklist', deck:'builder', battle:'battle', npc:'npclist' };
   const base = location.pathname.slice(0, location.pathname.lastIndexOf('/') + 1);   // 例: /UAvalut/
   let current = 'menu';     // いま出している画面
   let quiet = false;        // 「戻る」「進む」で切り替えている最中は、履歴に足さない
@@ -24,6 +24,8 @@
   };
   // 履歴に足さずに画面を切り替える
   function switchQuietly(fn){ quiet = true; try{ fn(); } finally{ quiet = false; } }
+  // 画面を開く。NPCデッキの一覧はデッキのファイルを読むので、npc.js の openNpcDecks で開く
+  function open(name){ if(name === 'npclist' && window.openNpcDecks) openNpcDecks(); else showScreen(name); }
 
   window.addEventListener('popstate', () => {
     const target = SCREEN_OF[location.pathname.slice(base.length)] || 'menu';
@@ -44,7 +46,7 @@
       switchQuietly(() => showScreen('menu'));
       return;
     }
-    switchQuietly(() => showScreen(target));
+    switchQuietly(() => open(target));
   });
 
   // 開いたときの画面。404.html から来たときは ?route= に元の URL の最後が入っている
@@ -53,5 +55,5 @@
   let first = SCREEN_OF[path] || 'menu';
   if(first === 'battle') first = 'menu';   // 読み込み直したときも、対戦はメニューへ戻す
   history.replaceState(null, '', base + PATH_OF[first] + location.hash);
-  if(first !== 'menu') switchQuietly(() => showScreen(first));
+  if(first !== 'menu') switchQuietly(() => open(first));
 })();

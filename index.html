@@ -164,6 +164,7 @@ h1 .back{margin-left:auto;}
   <button class="mbtn" onclick="showScreen('decklist')">デッキ構築<small>デッキの一覧・新規作成・編集・確認</small></button>
   <button class="mbtn" onclick="openBattleSetup()">一人回し<small>保存済みデッキを2つ選んで開始（同じデッキ×2も可）</small></button>
   <button class="mbtn" onclick="openNetSetup()">友人と対戦<small>合言葉で部屋を作成・参加（インターネット接続が必要です）</small></button>
+  <button class="mbtn" onclick="openNpcDecks()">NPCデッキ<small>学習とNPCが使うデッキのカードを入れ替える</small></button>
 </div>
 
 <!-- ============ デッキ一覧 ============ -->
@@ -1498,6 +1499,7 @@ function netLeave(){
   NET = null;
 }
 </script>
+<script src="npc.js"></script>
 <!-- 画面ごとのURL（ブラウザの「戻る」「進む」で画面が戻る） -->
 <script src="router.js"></script>
 </body>
