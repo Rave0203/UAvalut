@@ -99,7 +99,7 @@ fn main() {
                     if let Some(c) = code { plays.entry(t).or_default().push_str(&c); }
                 }
                 if at_main && src.is_some() {
-                    let front = s.players[1].front.clone();
+                    let front = s.players[1].front.to_vec();
                     let bp = front.iter().map(|&c| s.bp(c)).max().unwrap_or(0);
                     pending = Some((src.clone().unwrap(), front, bp, Vec::new()));
                 }

@@ -16,6 +16,7 @@ pub mod card;
 pub mod db;
 pub mod engine;
 pub mod eval;
+pub mod list;
 pub mod log;
 pub mod mulligan;
 pub mod nadeko_plan;

@@ -298,7 +298,7 @@ fn bp_zero_ko_beats_the_gurren_lagann_replacement() {
     t.start(Phase::Main);
     t.go(Action::Raid { card: ich, onto: base });
     // 山札の上2枚を場外へ置いたあと、場外の10枚をリムーブエリアへ。
-    let all: Vec<CardId> = t.s.players[0].trash.clone();
+    let all: Vec<CardId> = t.s.players[0].trash.to_vec();
     assert_eq!(all.len(), 10);
     assert!(trash.iter().all(|c| all.contains(c)));
     t.pick(&all);

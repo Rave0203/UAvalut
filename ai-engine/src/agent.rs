@@ -190,7 +190,7 @@ fn shuffle_deck(st: &mut State, me: u8, rng: &mut Rng) {
     rng.shuffle(&mut free);
     let mut it = free.into_iter();
     let new: Vec<CardId> = deck.iter().map(|&id| if keep(st, id) { id } else { it.next().expect("同じ枚数") }).collect();
-    st.players[me as usize].deck = new;
+    st.players[me as usize].deck = new.into();
 }
 
 /// 前の版のNPC。`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3、`LegacyAgent(4)` は rule-v4（メインフェイズの先読みが1手）、`LegacyAgent(5)` は rule-v5（【起動メイン】を特別扱いしない）、`LegacyAgent(6)` は rule-v6（メインフェイズの1手目を、点数の高い4つしか続きを読まない。撫子の8レイド撫子を出す手順も探さない）。
@@ -827,8 +827,8 @@ impl RuleAgent {
         let mut rest = hidden[n_life..].iter().copied();
         let deck: Vec<CardId> = c.players[me as usize].deck.iter().map(|&id| if keep(&c, id) { id } else { rest.next().expect("同じ枚数") }).collect();
         let pl = &mut c.players[me as usize];
-        pl.life = hidden[..n_life].to_vec();
-        pl.deck = deck;
+        pl.life = hidden[..n_life].to_vec().into();
+        pl.deck = deck.into();
         // カードの置き場所の記録も、入れ替えた先に合わせる。
         for (i, &id) in hidden.iter().enumerate() {
             c.cards[id as usize].area = if i < n_life { Area::Life } else { Area::Deck };
@@ -845,8 +845,8 @@ impl RuleAgent {
         let mut hidden: Vec<CardId> = pl.deck.iter().chain(&pl.life).copied().collect();
         Rng::new(s.turn as u64 * 40_503 + k * 7_919 + 11).shuffle(&mut hidden);
         let n_life = pl.life.len();
-        pl.life = hidden[..n_life].to_vec();
-        pl.deck = hidden[n_life..].to_vec();
+        pl.life = hidden[..n_life].to_vec().into();
+        pl.deck = hidden[n_life..].to_vec().into();
         for (i, &id) in hidden.iter().enumerate() {
             c.cards[id as usize].area = if i < n_life { Area::Life } else { Area::Deck };
         }
