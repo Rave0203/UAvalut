@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>UAvalut</title>
+<meta name="robots" content="noindex">
+<script>
+/* GitHub Pages は、ファイルのない URL（/UAvalut/deck など）を開くとこのページを出す。
+ * 画面の URL なら index.html に読み直させ、元の画面を開く（router.js が ?route= を読む）。 */
+(function(){
+  var p = location.pathname.replace(/\/$/, ''), i = p.lastIndexOf('/');   // 末尾の / は外して見る（/UAvalut/deck/ も開ける）
+  var last = p.slice(i + 1);
+  if(['decks', 'deck', 'battle', 'npc'].indexOf(last) >= 0 && location.search.indexOf('route=') < 0){
+    location.replace(p.slice(0, i + 1) + '?route=' + encodeURIComponent(last) + location.hash);
+  }
+})();
+</script>
+</head>
+<body style="background:#0E2238;color:#DCEBF7;font-family:sans-serif;text-align:center;padding-top:80px">
+<p>ページが見つかりません。</p>
+<p><a id="top" href="/" style="color:#9FC4E0">トップへ</a></p>
+<script>
+// github.io のサイトは /リポジトリ名/ がトップ
+var seg = location.pathname.split('/')[1];
+if(/\.github\.io$/.test(location.hostname) && seg) document.getElementById('top').href = '/' + seg + '/';
+</script>
+</body>
+</html>
