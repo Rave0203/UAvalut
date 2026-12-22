@@ -193,7 +193,8 @@ fn shuffle_deck(st: &mut State, me: u8, rng: &mut Rng) {
     st.players[me as usize].deck = new.into();
 }
 
-/// 前の版のNPC。`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3、`LegacyAgent(4)` は rule-v4（メインフェイズの先読みが1手）、`LegacyAgent(5)` は rule-v5（【起動メイン】を特別扱いしない）、`LegacyAgent(6)` は rule-v6（メインフェイズの1手目を、点数の高い4つしか続きを読まない。撫子の8レイド撫子を出す手順も探さない）。
+/// 版を指定して選ぶNPC。`RuleAgent` は rule-v7 のままなので、試している rule-v8（メインフェイズの先読みを、山札の混ぜ方3通りの平均で比べる）は `LegacyAgent(8)` で呼ぶ。
+/// 前の版は、`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3、`LegacyAgent(4)` は rule-v4（メインフェイズの先読みが1手）、`LegacyAgent(5)` は rule-v5（【起動メイン】を特別扱いしない）、`LegacyAgent(6)` は rule-v6（メインフェイズの1手目を、点数の高い4つしか続きを読まない。撫子の8レイド撫子を出す手順も探さない）。
 pub struct LegacyAgent(pub u8);
 
 impl Agent for LegacyAgent {
@@ -228,6 +229,9 @@ fn search_width(depth: u32) -> usize {
 
 /// メインフェイズの先読みで、1手目のあとに読む手の数（rule-v5。rule-v4 は1）。
 const MAIN_DEPTH: u32 = 3;
+
+/// メインフェイズの先読みで、自分の山札の混ぜ方を何通り試すか（rule-v8）。5通りにしても強さはほぼ変わらず、時間だけ増えた（docs/npc.md 23章）。
+const MAIN_SAMPLES: u64 = 3;
 
 impl Agent for RuleAgent {
     fn name(&self) -> String {
@@ -1086,11 +1090,52 @@ impl RuleAgent {
     /// rule-v7 からは、いま選ぶ手（1手目）だけは全部、次の手を読む（`search_width`）。
     /// 読み切ったあとは、1手ずつ一番点の上がる手を選んでいき（`greedy_main`）、どの手でも点が上がらなくなったら終える。
     /// 山札の順番は知らないことにするため、最初に自分の山札を混ぜ直してから読む。
+    ///
+    /// 混ぜ方が1通りだけだと、読みの中でたまたま引いたカードの当たり外れで手の良し悪しが変わる。
+    /// rule-v8 では混ぜ方を `MAIN_SAMPLES` 通り試し、1手目ごとに点数を平均して比べる。
     fn search_main(s: &State, me: u8, depth: u32) -> (f32, Option<Action>) {
-        let mut st = s.clone();
         let seed = s.turn as u64 * 7_919 + s.players[me as usize].hand.iter().map(|&c| c as u64 * 31).sum::<u64>();
-        shuffle_deck(&mut st, me, &mut Rng::new(seed));
-        Self::search_from(&st, me, depth)
+        // 山札だけを混ぜ直した盤面。`k` 番目の混ぜ方で、0番目は rule-v7 までと同じ。
+        let shuffled = |k: u64| {
+            let mut st = s.clone();
+            shuffle_deck(&mut st, me, &mut Rng::new(seed + k * 1_000_003));
+            st
+        };
+        if level() < 8 || depth == 0 {
+            return Self::search_from(&shuffled(0), me, depth);
+        }
+        // 同じことになる手は1つだけ読む。どの手も、同じ混ぜ方の組で比べる。
+        let mut seen = Vec::new();
+        let mut acts: Vec<(Action, f32)> = Vec::new();
+        for a in s.legal_actions().into_iter().filter(|a| *a != Action::EndMain) {
+            let k = same_move_key(s, &a);
+            if k.is_some() && seen.contains(&k) {
+                continue;
+            }
+            seen.push(k);
+            acts.push((a, 0.0));
+        }
+        for k in 0..MAIN_SAMPLES {
+            let st = shuffled(k);
+            for (a, sum) in &mut acts {
+                *sum += match Self::try_main(&st, me, a) {
+                    Some((c, _)) if matches!(c.decision, Decision::Main { player } if player == me) && !c.is_over() => {
+                        Self::search_from(&c, me, depth - 1).0
+                    }
+                    Some((_, v)) => v,
+                    None => f32::NEG_INFINITY,
+                };
+            }
+        }
+        let mut best = (Self::value(s, me), None);
+        for (a, sum) in acts {
+            let v = sum / MAIN_SAMPLES as f32;
+            // わずかな差では手を増やさない。
+            if v > best.0 + 0.01 {
+                best = (v, Some(a));
+            }
+        }
+        best
     }
 
     fn search_from(st: &State, me: u8, depth: u32) -> (f32, Option<Action>) {

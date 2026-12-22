@@ -99,7 +99,7 @@ impl Game {
         self.s.step(a).map_err(PyValueError::new_err)
     }
 
-    /// ルールで動くNPCが選ぶ行動の番号。`level` は版（2〜7。省略すると最新）。模倣学習の教材に使う。
+    /// ルールで動くNPCが選ぶ行動の番号。`level` は版（2〜8。省略すると rule-v7）。模倣学習の教材に使う。
     #[pyo3(signature = (level = None))]
     fn npc_action(&self, level: Option<u8>) -> PyResult<usize> {
         let legal = self.s.legal_actions();
@@ -108,8 +108,8 @@ impl Game {
         }
         let a = match level {
             None | Some(7) => RuleAgent.choose(&self.s, &legal),
-            Some(l @ 2..=6) => LegacyAgent(l).choose(&self.s, &legal),
-            Some(l) => return Err(PyValueError::new_err(format!("NPCの版は 2〜7: {l}"))),
+            Some(l @ (2..=6 | 8)) => LegacyAgent(l).choose(&self.s, &legal),
+            Some(l) => return Err(PyValueError::new_err(format!("NPCの版は 2〜8: {l}"))),
         };
         Ok(legal.iter().position(|x| *x == a).unwrap_or(0))
     }
