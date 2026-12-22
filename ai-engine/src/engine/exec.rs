@@ -158,7 +158,7 @@ impl State {
                 }
             }
             Task::ProtectCost { player, n } => {
-                let hand = self.players[player as usize].hand.clone();
+                let hand = self.players[player as usize].hand.to_vec();
                 let n = n.min(hand.len() as u8);
                 if n > 0 {
                     self.decision =
@@ -322,7 +322,7 @@ impl State {
                 if !self.step_if_ok(ctx, when) {
                     return;
                 }
-                let mut hand = self.players[ctrl as usize].hand.clone();
+                let mut hand = self.players[ctrl as usize].hand.to_vec();
                 if let Some(f) = filter {
                     hand.retain(|&c| self.matches(c, f));
                 }
@@ -545,7 +545,7 @@ impl State {
                 }
             }
             Step::HandToDeckTop { id, count } => {
-                let hand = self.players[ctrl as usize].hand.clone();
+                let hand = self.players[ctrl as usize].hand.to_vec();
                 let n = (*count).min(hand.len() as u8);
                 if n > 0 {
                     let purpose = SelectFor::HandToTop { ctx, id: id.as_deref() };
@@ -556,7 +556,7 @@ impl State {
             }
             Step::OppDiscard { count } => {
                 let opp = 1 - ctrl;
-                let hand = self.players[opp as usize].hand.clone();
+                let hand = self.players[opp as usize].hand.to_vec();
                 let n = (*count).min(hand.len() as u8);
                 if n > 0 {
                     self.decision =
@@ -564,7 +564,7 @@ impl State {
                 }
             }
             Step::TrashToRemoved { id, min, max, filter } => {
-                let mut cands = self.players[ctrl as usize].trash.clone();
+                let mut cands = self.players[ctrl as usize].trash.to_vec();
                 if let Some(f) = filter {
                     cands.retain(|&c| self.matches(c, f));
                 }
@@ -893,7 +893,7 @@ impl State {
         o.move_lock = None;
         let c = &mut self.cards[card as usize];
         c.area = area_of(line);
-        c.under = under;
+        c.under = under.into();
         c.rested = false;
         c.by_effect = by_effect;
         if line == Line::Energy {
@@ -1002,7 +1002,7 @@ impl State {
             self.activate_card(id);
         }
         self.tasks.push(Task::NextTurn);
-        let hand = self.players[p as usize].hand.clone();
+        let hand = self.players[p as usize].hand.to_vec();
         if hand.len() > 8 {
             let n = (hand.len() - 8) as u8;
             self.decision = Decision::Select { player: p, cands: hand, chosen: Vec::new(), min: n, max: n, purpose: SelectFor::HandLimit };
@@ -1239,7 +1239,7 @@ impl State {
             }
         }
         let p = &mut self.players[player as usize];
-        p.effects = kept;
+        p.effects = kept.into();
         p.ap_active -= cost;
         p.used.push(Used { card, via_raid, ap_paid: cost });
     }

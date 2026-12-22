@@ -8,3 +8,8 @@ publish = false
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+# NPCの先読みを速くするため、全体をまとめて最適化する。
+[profile.release]
+lto = "fat"
+codegen-units = 1

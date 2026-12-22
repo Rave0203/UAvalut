@@ -40,13 +40,13 @@ fn shuffle_hidden(s: &mut State, p: usize, with_hand: bool, seed: u64) {
         }
         let pl = &mut s.players[p];
         match area {
-            Area::Hand if with_hand => pl.hand = cards,
+            Area::Hand if with_hand => pl.hand = cards.into(),
             Area::Deck => {
                 let mut free = cards.into_iter();
                 pl.deck = old_deck.iter().map(|&(c, kept)| if kept { c } else { free.next().unwrap() }).collect();
             }
-            Area::Life => pl.life = cards,
-            Area::Looking if with_hand => pl.looking = cards,
+            Area::Life => pl.life = cards.into(),
+            Area::Looking if with_hand => pl.looking = cards.into(),
             _ => {}
         }
     }

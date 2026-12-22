@@ -13,3 +13,8 @@ crate-type = ["cdylib"]
 engine = { package = "ua-engine", path = ".." }
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"] }
 serde_json = "1"
+
+# NPCの先読みを速くするため、全体をまとめて最適化する。
+[profile.release]
+lto = "fat"
+codegen-units = 1

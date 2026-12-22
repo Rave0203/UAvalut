@@ -14,6 +14,7 @@ mod query;
 
 use crate::card::{Ability, Act, Card, ChoiceOption, Color, Dest, InsteadIf, Line, PlayerEffect, Static, Step};
 use crate::db::CardDb;
+use crate::list::List;
 use crate::rng::Rng;
 pub use crate::testcase::Phase;
 
@@ -55,11 +56,11 @@ pub struct Inst {
     /// 次の1回アクティブにならない。
     pub frozen: bool,
     /// 下に重なっているカード（レイド状態なら1枚以上）。
-    pub under: Vec<CardId>,
+    pub under: List<CardId>,
     /// このターン中のBPの増減。
     pub bp_mod: i32,
     /// このターン中だけ持っている効果。
-    pub grants: Vec<Static>,
+    pub grants: List<Static>,
     /// 裏向きで下に置かれている（A17）。
     pub face_down: bool,
     /// 自分の効果で登場した。
@@ -88,40 +89,40 @@ pub struct Used {
 /// プレイヤー1人分。ゾーンはカード番号の並び。山札は最後が一番上。
 #[derive(Debug, Clone, Default)]
 pub struct Player {
-    pub hand: Vec<CardId>,
-    pub front: Vec<CardId>,
-    pub energy: Vec<CardId>,
-    pub deck: Vec<CardId>,
-    pub life: Vec<CardId>,
-    pub trash: Vec<CardId>,
-    pub removed: Vec<CardId>,
-    pub revealed: Vec<CardId>,
-    pub looking: Vec<CardId>,
-    pub stack: Vec<CardId>,
+    pub hand: List<CardId>,
+    pub front: List<CardId>,
+    pub energy: List<CardId>,
+    pub deck: List<CardId>,
+    pub life: List<CardId>,
+    pub trash: List<CardId>,
+    pub removed: List<CardId>,
+    pub revealed: List<CardId>,
+    pub looking: List<CardId>,
+    pub stack: List<CardId>,
     pub ap_total: u8,
     pub ap_active: u8,
     /// 自分のターンを何回迎えたか。
     pub turns: u32,
     /// このターンに手札から使ったカード（順番どおり）。
-    pub used: Vec<Used>,
+    pub used: List<Used>,
     /// このターン中「自分のキャラがレイドした時」に行う処理（100）。
-    pub raid_grants: Vec<&'static [Step]>,
+    pub raid_grants: List<&'static [Step]>,
     /// このターンに、効果でAPを払ったカードの色。
-    pub paid_ap_colors: Vec<Color>,
+    pub paid_ap_colors: List<Color>,
     /// このターンに自分のキャラがレイドした回数。
     pub raids: u8,
     /// このターンに退場した自分のカードの名前。
-    pub ko_names: Vec<&'static str>,
+    pub ko_names: List<&'static str>,
     /// このターン中に得ている効果（次に使うカードの軽減など）。
-    pub effects: Vec<PlayerEffect>,
+    pub effects: List<PlayerEffect>,
     /// このターンにアタックしたキャラ。
-    pub attacked: Vec<CardId>,
+    pub attacked: List<CardId>,
     /// このターンのアタックフェイズ開始時にアクティブにするAPカードの枚数。
     pub ap_at_attack_start: u8,
     /// このターンのアタックフェイズに入った。
     pub attack_started: bool,
     /// このターンに、山札のカードを効果で手札に加えたカード。
-    pub deck_to_hand_by: Vec<&'static Card>,
+    pub deck_to_hand_by: List<&'static Card>,
     /// data/decks.json のどのデッキか（同じ50枚のデッキがあれば、その名前）。NPCがデッキごとの考え方を選ぶのに使う。
     pub deck_key: Option<&'static str>,
 }
@@ -435,14 +436,14 @@ pub struct State {
     pub config: Config,
     pub rng: Rng,
     /// 効果ごとに処理した回数（プレイヤー、効果の id、回数）。
-    pub resolved: Vec<(u8, &'static str, u32)>,
-    pub(crate) pending: Vec<Pending>,
-    pub(crate) tasks: Vec<Task>,
-    pub(crate) ctxs: Vec<Ctx>,
+    pub resolved: List<(u8, &'static str, u32)>,
+    pub(crate) pending: List<Pending>,
+    pub(crate) tasks: List<Task>,
+    pub(crate) ctxs: List<Ctx>,
     /// 「同じ名前で1ターン1回」を使った効果（プレイヤー、カード名、効果の id）。
-    pub(crate) once_by_name: Vec<(u8, &'static str, &'static str)>,
+    pub(crate) once_by_name: List<(u8, &'static str, &'static str)>,
     /// 【ターン1】を使った効果（カード、効果の id）。
-    pub(crate) once_per_card: Vec<(CardId, &'static str)>,
+    pub(crate) once_per_card: List<(CardId, &'static str)>,
 }
 
 impl State {
@@ -461,12 +462,12 @@ impl State {
             end_reason: None,
             config,
             rng: Rng::new(seed),
-            resolved: Vec::new(),
-            pending: Vec::new(),
-            tasks: Vec::new(),
-            ctxs: Vec::new(),
-            once_by_name: Vec::new(),
-            once_per_card: Vec::new(),
+            resolved: List::new(),
+            pending: List::new(),
+            tasks: List::new(),
+            ctxs: List::new(),
+            once_by_name: List::new(),
+            once_per_card: List::new(),
         }
     }
 
@@ -480,9 +481,9 @@ impl State {
             area: Area::Stack,
             rested: false,
             frozen: false,
-            under: Vec::new(),
+            under: List::new(),
             bp_mod: 0,
-            grants: Vec::new(),
+            grants: List::new(),
             face_down: false,
             by_effect: false,
             move_lock: None,
