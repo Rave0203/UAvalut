@@ -106,7 +106,7 @@ mod tests {
                 OptionFor::Instead { ctx, .. }
                 | OptionFor::Mill { ctx, .. }
                 | OptionFor::Choose { ctx, .. }
-                | OptionFor::Declare { ctx } => Some(*ctx),
+                | OptionFor::Declare { ctx, .. } => Some(*ctx),
                 _ => None,
             },
             _ => None,

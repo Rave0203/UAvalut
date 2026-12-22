@@ -31,7 +31,7 @@ pub fn build(setup: &Setup, config: Config) -> (State, HashMap<String, CardId>) 
                     s.cards[u as usize].area = Area::Under;
                     s.cards[id as usize].under.push(u);
                 }
-                s.cards[id as usize].grants = cs.grant.clone();
+                s.cards[id as usize].grants = cs.grant.clone().into();
                 if let Some(alias) = &cs.alias {
                     names.insert(alias.clone(), id);
                 }
