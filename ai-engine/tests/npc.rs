@@ -178,3 +178,19 @@ fn npc_reads_every_first_move_and_uses_lord_of_vodka_before_raiding() {
     let v6 = LegacyAgent(6).choose(&s, &legal);
     assert!(matches!(v6, Action::Raid { .. }) && no(&v6) == "UA59BT/UPD-1-071", "rule-v6 は先に3レイドウオッカをレイドする: {v6:?}");
 }
+
+#[test]
+fn rule_v8_is_a_separate_version_and_repeats_its_choice() {
+    // rule-v8 は別の版として足したので、`RuleAgent` は rule-v7 のまま。
+    assert_eq!(RuleAgent.name(), "rule-v7");
+    assert_eq!(LegacyAgent(8).name(), "rule-v8");
+    let s = green_turn3_board();
+    let legal = s.legal_actions();
+    let before = RuleAgent.choose(&s, &legal);
+    let v8 = LegacyAgent(8).choose(&s, &legal);
+    assert!(legal.contains(&v8));
+    // 版を戻し忘れていないか。
+    assert_eq!(RuleAgent.choose(&s, &legal), before);
+    // 同じ場面なら、同じ手を選ぶ（試合を種から再現できる）。
+    assert_eq!(LegacyAgent(8).choose(&s, &legal), v8);
+}
