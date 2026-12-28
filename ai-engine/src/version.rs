@@ -27,7 +27,7 @@ pub fn current() -> Version {
     }
 }
 
-/// 埋め込んだJSON（カード・デッキ・マリガン表・カードプール）の目印（FNV-1a、64ビット、16進16桁）。改行の違い（CRLF）は無視する。
+/// 埋め込んだデータ（カード・デッキ・マリガン表・カードプール・勝率モデル）の目印（FNV-1a、64ビット、16進16桁）。改行の違い（CRLF）は無視する。
 pub fn data_hash() -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for (name, text) in [
@@ -41,6 +41,10 @@ pub fn data_hash() -> String {
         for b in name.bytes().chain([0]).chain(text.bytes().filter(|&b| b != b'\r')).chain([0]) {
             h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
         }
+    }
+    // 勝率モデルは文字のファイルではないので、改行を無視せず、そのまま数える。
+    for b in "model.bin".bytes().chain([0]).chain(crate::data::VALUE_MODEL.iter().copied()) {
+        h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
     }
     format!("{h:016x}")
 }

@@ -5,6 +5,7 @@
 //! - `engine`: ルール処理の本体
 //! - `eval`: 盤面の点数（NPCの物差し）
 //! - `features`: 勝率モデルに渡す盤面の数字の並び（見える情報だけ）
+//! - `gbdt`: 勝率モデル（LightGBM）を読んで計算する
 //! - `log`: 対戦ログと、ログからの再生
 //! - `obs`: 学習用の観測（見える情報だけ）と、選べる行動の特徴
 //! - `prompt`: いま聞いている問いかけの元になった効果と、処理を待っている効果（画面に出すための読み取り口）
@@ -18,6 +19,7 @@ pub mod db;
 pub mod engine;
 pub mod eval;
 pub mod features;
+pub mod gbdt;
 pub mod list;
 pub mod log;
 pub mod mulligan;
@@ -46,6 +48,8 @@ pub mod data {
     pub const DECKS_JSON: &str = include_str!("../data/decks.json");
     /// マリガン表（`data/mulligan.json`）。
     pub const MULLIGAN_JSON: &str = include_str!("../data/mulligan.json");
+    /// 勝率モデル（`data/value/model.bin`）。
+    pub const VALUE_MODEL: &[u8] = include_bytes!("../data/value/model.bin");
     /// カードプール（`data/pools/*.json`。デッキ外のカードの効果）。名前の順に並べる。
     pub const POOLS_JSON: &[(&str, &str)] = &[
         ("pools/bleach.json", include_str!("../data/pools/bleach.json")),

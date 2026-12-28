@@ -193,7 +193,7 @@ fn shuffle_deck(st: &mut State, me: u8, rng: &mut Rng) {
     st.players[me as usize].deck = new.into();
 }
 
-/// 版を指定して選ぶNPC。`RuleAgent` は rule-v7 のままなので、試している rule-v8（メインフェイズの先読みを、山札の混ぜ方3通りの平均で比べる）は `LegacyAgent(8)` で呼ぶ。
+/// 版を指定して選ぶNPC。`RuleAgent` は rule-v7 のままなので、試している rule-v8（メインフェイズの先読みを、山札の混ぜ方3通りの平均で比べる）は `LegacyAgent(8)`、勝率モデルを物差しに加えた rule-v9 は `LegacyAgent(9)` で呼ぶ。
 /// 前の版は、`LegacyAgent(2)` は rule-v2、`LegacyAgent(3)` は rule-v3、`LegacyAgent(4)` は rule-v4（メインフェイズの先読みが1手）、`LegacyAgent(5)` は rule-v5（【起動メイン】を特別扱いしない）、`LegacyAgent(6)` は rule-v6（メインフェイズの1手目を、点数の高い4つしか続きを読まない。撫子の8レイド撫子を出す手順も探さない）。
 pub struct LegacyAgent(pub u8);
 
@@ -232,6 +232,9 @@ const MAIN_DEPTH: u32 = 3;
 
 /// メインフェイズの先読みで、自分の山札の混ぜ方を何通り試すか（rule-v8）。5通りにしても強さはほぼ変わらず、時間だけ増えた（docs/npc.md 23章）。
 const MAIN_SAMPLES: u64 = 3;
+
+/// 勝率モデルに混ぜる、手作りの点数の重み（rule-v9）。3〜12で強さがほぼ同じだったので、間の6にした（docs/npc.md 24章）。
+const HAND_WEIGHT: f32 = 6.0;
 
 impl Agent for RuleAgent {
     fn name(&self) -> String {
@@ -1094,7 +1097,37 @@ impl RuleAgent {
 
     fn value(st: &State, me: u8) -> f32 {
         let w = Weights { life_curve: level() >= 4, ..Weights::default() };
-        eval::score(st, me, &w, energy_goal(st, me)) + nadeko8_ready(st, me)
+        let hand = eval::score(st, me, &w, energy_goal(st, me)) + nadeko8_ready(st, me);
+        if level() >= 9 {
+            Self::blended_value(st, me, hand)
+        } else {
+            hand
+        }
+    }
+
+    /// 勝率モデルと手作りの点数を合わせた点数（rule-v9）。勝率1ポイントを1点、手作りの1点を `HAND_WEIGHT` 点と数える。
+    ///
+    /// モデルは、メインフェイズを終えたあとの盤面で勝率を予測する。途中の盤面のままだと、使っていないAPがまだ使えるものとして
+    /// 高く予測され、何もせずに終える手が良く見えてしまうため。
+    /// 手作りの点数は「このターンのアタック」も数えるので、終える前の盤面で付ける。
+    fn blended_value(st: &State, me: u8, hand: f32) -> f32 {
+        // 勝ち負けが決まった盤面は、どの途中の盤面よりも高く（低く）する。
+        let over = |s: &State| if s.winner == Some(me) { 10_000.0 } else { -10_000.0 };
+        if st.is_over() {
+            return over(st);
+        }
+        let mut end = None;
+        if matches!(st.decision, Decision::Main { player } if player == me) {
+            let mut c = st.clone();
+            if c.step(&Action::EndMain).is_ok() {
+                if c.is_over() {
+                    return over(&c);
+                }
+                end = Some(c);
+            }
+        }
+        let x = crate::features::extract(end.as_ref().unwrap_or(st), me);
+        100.0 * crate::gbdt::value_model().predict(&x) + HAND_WEIGHT * hand
     }
 
     /// メインフェイズの手を先読みで選ぶ。戻り値は（このメインフェイズを終えたときの点数, 最初の1手）。

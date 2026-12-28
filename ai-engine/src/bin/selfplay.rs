@@ -2,8 +2,9 @@
 //!
 //! 使い方: `cargo run --release --bin selfplay -- 10000`（試合数。省略すると1000）
 //! `--log ファイル名` を付けると、1試合1行のJSONで対戦ログを書き出す。
+//! `--seed 100000` のように書くと、最初の試合の種を変えられる（省略すると0）。
 //! `--decks purple_hanekawa,yellow_nadeko` のように書くと、デッキ1・デッキ2を選べる（省略すると緑ウマ娘と黄ウマ娘）。
-//! `--agents npc,random` のように書くと、デッキ1・デッキ2の手の選び方を決める（random、npc、npc2〜npc6（前の版のNPC）、npc8（試している rule-v8）。省略すると両方 random）。
+//! `--agents npc,random` のように書くと、デッキ1・デッキ2の手の選び方を決める（random、npc、npc2〜npc6（前の版のNPC）、npc8・npc9（試している rule-v8・rule-v9）。省略すると両方 random）。
 
 use std::io::Write;
 use std::time::Instant;
@@ -32,8 +33,9 @@ fn main() {
             "npc5" => Box::new(LegacyAgent(5)),
             "npc6" => Box::new(LegacyAgent(6)),
             "npc8" => Box::new(LegacyAgent(8)),
+            "npc9" => Box::new(LegacyAgent(9)),
             "random" => Box::new(RandomAgent(Rng::new(seed))),
-            other => panic!("知らない手の選び方: {other}（random、npc、npc2、npc3、npc4、npc5、npc6、npc8）"),
+            other => panic!("知らない手の選び方: {other}（random、npc、npc2、npc3、npc4、npc5、npc6、npc8、npc9）"),
         }
     };
     let mut log_out = log_path.map(|p| {
@@ -51,7 +53,9 @@ fn main() {
     let mut reasons = [0u64; 3];
     let (mut turns, mut actions) = (0u64, 0u64);
     let start = Instant::now();
-    for seed in 0..games {
+    // 最初の試合の種。学習の教材と違う種で強さを測るときに使う。
+    let first_seed: u64 = args.iter().position(|a| a == "--seed").and_then(|i| args.get(i + 1)).map_or(0, |v| v.parse().expect("--seed は数字で書く"));
+    for seed in first_seed..first_seed + games {
         // 行動を選ぶための乱数は、試合の乱数（山札のシャッフル）とは別の種にする。
         let mut agents = [make(&agent_names[0], seed ^ 0xA5A5_5A5A), make(&agent_names[1], seed ^ 0x5A5A_A5A5)];
         let first = (seed % 2) as u8;

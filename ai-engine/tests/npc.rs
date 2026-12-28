@@ -194,3 +194,17 @@ fn rule_v8_is_a_separate_version_and_repeats_its_choice() {
     // 同じ場面なら、同じ手を選ぶ（試合を種から再現できる）。
     assert_eq!(LegacyAgent(8).choose(&s, &legal), v8);
 }
+
+#[test]
+fn rule_v9_is_a_separate_version_and_repeats_its_choice() {
+    assert_eq!(LegacyAgent(9).name(), "rule-v9");
+    let s = green_turn3_board();
+    let legal = s.legal_actions();
+    let (v7, v8) = (RuleAgent.choose(&s, &legal), LegacyAgent(8).choose(&s, &legal));
+    let v9 = LegacyAgent(9).choose(&s, &legal);
+    assert!(legal.contains(&v9));
+    // 勝率モデルを使う設定が、前の版に残っていないか。
+    assert_eq!(RuleAgent.choose(&s, &legal), v7);
+    assert_eq!(LegacyAgent(8).choose(&s, &legal), v8);
+    assert_eq!(LegacyAgent(9).choose(&s, &legal), v9);
+}
