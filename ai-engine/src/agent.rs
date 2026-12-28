@@ -116,7 +116,7 @@ fn is_ap_ramp(s: &State, a: &Action) -> bool {
 }
 
 /// `me` が今目指すエナジーの数。
-fn energy_goal(s: &State, me: u8) -> u32 {
+pub(crate) fn energy_goal(s: &State, me: u8) -> u32 {
     let pl = &s.players[me as usize];
     let plan = energy_plan(pl.deck_key);
     if pl.turns >= plan.from_turn {
@@ -142,7 +142,7 @@ const NADEKO8_READY: f32 = 3.0;
 /// そのうえで、エナジーがもう6あれば満点。4か5でも、手札の2個玉のカードを次のターンにエナジーに置けば届き、
 /// 次のターンのAPが3（置く・割る・レイドする）あるなら半分の点にする。
 /// 8レイド撫子を前線に出したあとも同じ点を残す。出すと点が消えると、出さずに待つほうが高くなるため。
-fn nadeko8_ready(st: &State, me: u8) -> f32 {
+pub(crate) fn nadeko8_ready(st: &State, me: u8) -> f32 {
     let pl = &st.players[me as usize];
     if level() < 6 || st.is_over() || pl.deck_key != Some("yellow_nadeko") {
         return 0.0;

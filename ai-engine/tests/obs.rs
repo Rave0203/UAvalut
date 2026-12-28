@@ -1,7 +1,8 @@
-//! 学習用の観測が、そのプレイヤーに見えない情報を含んでいないかを確かめる。
+//! 学習用の観測と、勝率モデルの特徴量が、そのプレイヤーに見えない情報を含んでいないかを確かめる。
 
 use ua_engine::agent::{Agent, RandomAgent};
 use ua_engine::engine::{Action, Area, CardId, Config, State};
+use ua_engine::features::extract;
 use ua_engine::obs::{observe, ACTION_DIM, GLOBAL_DIM, TOKEN_DIM};
 use ua_engine::rng::Rng;
 
@@ -84,6 +85,8 @@ fn hides_with(decks: [Vec<String>; 2], games: u64) -> usize {
                     shuffle_hidden(&mut t, 1 - p as usize, true, seed * 1000 + n);
                     shuffle_hidden(&mut t, p as usize, false, seed * 1000 + n + 1);
                     assert_eq!(base, observe(&t, p), "seed {seed} 手 {n}: 見えないカードで観測が変わった");
+                    // 勝率モデルの特徴量も同じ。
+                    assert_eq!(extract(&s, p), extract(&t, p), "seed {seed} 手 {n}: 見えないカードで特徴量が変わった");
                     checked += 1;
                 }
             }

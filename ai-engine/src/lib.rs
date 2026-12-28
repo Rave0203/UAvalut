@@ -4,6 +4,7 @@
 //! - `card`: カード効果データ（`data/cards.json`）の型
 //! - `engine`: ルール処理の本体
 //! - `eval`: 盤面の点数（NPCの物差し）
+//! - `features`: 勝率モデルに渡す盤面の数字の並び（見える情報だけ）
 //! - `log`: 対戦ログと、ログからの再生
 //! - `obs`: 学習用の観測（見える情報だけ）と、選べる行動の特徴
 //! - `prompt`: いま聞いている問いかけの元になった効果と、処理を待っている効果（画面に出すための読み取り口）
@@ -16,6 +17,7 @@ pub mod card;
 pub mod db;
 pub mod engine;
 pub mod eval;
+pub mod features;
 pub mod list;
 pub mod log;
 pub mod mulligan;
