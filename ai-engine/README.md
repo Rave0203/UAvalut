@@ -26,6 +26,7 @@
 | [docs/testcases.md](docs/testcases.md) | テストケースの書き方 |
 | [docs/actions-and-log.md](docs/actions-and-log.md) | AIが選ぶ行動の表し方と、対戦ログに残す項目 |
 | [docs/imitation.md](docs/imitation.md) | 模倣学習（学習の手順3）の進め方。教材の作り方、モデル、パソコンでの準備 |
+| [docs/value-model.md](docs/value-model.md) | 勝率モデルの教材の作り方と、盤面を数字にした特徴量の説明 |
 | [docs/roadmap.md](docs/roadmap.md) | 今後の実装計画。学習の手順の進み具合、NPC の今の状態、これからの順番 |
 | `src/engine/` | ルール処理の本体。`legal_actions()` で選べる行動をもらい、`step()` で1手進める |
 | `src/card.rs`、`src/testcase.rs` | cards.json とテストケースを読み込む型 |
@@ -33,6 +34,7 @@
 | `src/prompt.rs` | いま聞いている問いかけの元になった効果と、処理を待っている効果の読み取り口（サイトの画面に出すため） |
 | `src/version.rs`、`build.rs` | エンジンのコードとカードデータの版（試合の記録に残すため） |
 | `src/agent.rs` | 手を選ぶ部品。ランダムと、ルールで動くNPC（考え方は [docs/npc.md](docs/npc.md)） |
+| `src/features.rs`、`src/bin/valuegen.rs` | 勝率モデルに渡す盤面の数字の並びと、その教材を作るプログラム |
 | `src/bin/selfplay.rs` | ランダムに手を選ぶ自己対戦。対戦ログも書き出せる（下記） |
 | `src/bin/logstats.rs` | 対戦ログの集計（下記） |
 | `tests/data_check.rs` | データの点検（下記） |
